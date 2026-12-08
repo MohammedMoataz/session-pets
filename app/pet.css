@@ -1,0 +1,232 @@
+/* Layout of one pet window: speech bubble, robot, project label.
+   The robot's own look and state animations come from robots.js. */
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font: 500 13px/1.2 Ubuntu, "Noto Sans", system-ui, sans-serif;
+}
+.pet {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  box-sizing: border-box;
+  transition: opacity .6s, transform .6s;
+}
+.bub {
+  position: relative;
+  max-width: 188px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: #fff;
+  color: #2c001e;
+  box-shadow: 0 4px 10px -4px #0009;
+  cursor: grab;
+}
+.bub::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fff;
+}
+.bub { flex-direction: column; align-items: stretch; gap: 4px; }
+.bub .line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask { display: flex; gap: 6px; align-items: center; }
+.ask[hidden] { display: none; }
+.ask button {
+  font: 600 12px/1 Ubuntu, "Noto Sans", system-ui, sans-serif;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 0;
+  cursor: pointer;
+}
+#allow { background: #3ecf8e; color: #062b1a; }
+#deny { background: #f1e6ec; color: #5a0f2c; }
+.ask button:hover { filter: brightness(1.08); }
+.ask button:focus-visible { outline: 2px solid #2c001e; outline-offset: 1px; }
+#askMore { font-size: 11px; color: #7a3a55; }
+/* Claude's task list, as a ring beside the robot */
+.todo {
+  position: absolute;
+  right: 6px;
+  bottom: 30px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #0d0009cc;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.todo[hidden] { display: none; }
+.todo svg { position: absolute; inset: 0; width: 34px; height: 34px; }
+.todo .ring { fill: none; stroke: #ffffff33; stroke-width: 3.5; }
+.todo .arc { fill: none; stroke: #6f9bff; stroke-width: 3.5; stroke-linecap: round; transition: stroke-dasharray .4s; }
+.todo.all .arc { stroke: #3ecf8e; }
+/* quiet mode: a smaller pet, and the bubble only when it needs you */
+.pet, .kid { transition: opacity .6s, transform .4s; transform-origin: 50% 100%; }
+body.quiet .pet:not(.leaving) { transform: scale(.6); }
+body.quiet .kid:not(.leaving) { transform: scale(.7); }
+body.quiet .pet:not(.needs) .bub, body.quiet .kid:not(.needs) .kbub, body.quiet .todo, body.quiet #more,
+body.quiet .fuel, body.quiet .badge { visibility: hidden; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--light); }
+.pet.needs .bub { background: #fff0f4; outline: 2px solid #ff3d6e; }
+.pet.needs .bub::after { border-top-color: #fff0f4; }
+.pet.compacting .bub { background: #f4efff; }
+.pet.compacting .bub::after { border-top-color: #f4efff; }
+#char { width: 100px; height: 108px; cursor: grab; }
+#char svg { width: 100px; height: 108px; }
+.dragging #char, .dragging .bub, .dragging .tag { cursor: grabbing; }
+.tag {
+  max-width: 180px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: #0d0009cc;
+  color: #fff;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: grab;
+}
+.pet.leaving { opacity: 0; transform: translateY(24px) scale(.6); }
+
+/* "+N": subagents past the four that get their own robots */
+#more {
+  position: absolute;
+  left: 2px;
+  bottom: 94px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #0d0009cc;
+  color: #fff;
+  font-size: 12px;
+}
+
+/* a subagent's own window: a smaller robot */
+.kid {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  box-sizing: border-box;
+  transition: opacity .5s, transform .5s;
+}
+.kbub {
+  position: relative;
+  max-width: 112px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  margin-bottom: 3px;
+  border-radius: 9px;
+  background: #fff;
+  color: #2c001e;
+  font-size: 11px;
+  box-shadow: 0 3px 8px -4px #0009;
+  cursor: grab;
+}
+.kbub::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fff;
+}
+.kbub .kt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbub .dot { width: 7px; height: 7px; }
+.kid.needs .kbub { background: #fff0f4; outline: 2px solid #ff3d6e; }
+.kid.needs .kbub::after { border-top-color: #fff0f4; }
+.kchar { width: 56px; height: 61px; cursor: grab; }
+.kchar svg { width: 56px; height: 61px; }
+.ktag {
+  max-width: 112px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #0d0009cc;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: grab;
+}
+.dragging .kchar, .dragging .kbub, .dragging .ktag { cursor: grabbing; }
+.kid.leaving { opacity: 0; transform: translateY(16px) scale(.6); }
+
+/* the cable overlay */
+body.wires { pointer-events: none; }
+#wires { position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cable-edge { fill: none; stroke: #fff; stroke-opacity: .5; stroke-width: 6.5; stroke-linecap: round; } /* shows on dark windows */
+.cable { fill: none; stroke: #2f2a33; stroke-width: 4; stroke-linecap: round; }
+.cable-hl { fill: none; stroke: #fff; stroke-opacity: .25; stroke-width: 1.2; stroke-linecap: round; }
+.plug { fill: #4a4450; stroke: #1d1820; stroke-width: 1; }
+
+/* the group of resting sessions: up to three robots in a row behind each other */
+#char.stack { position: relative; width: 150px; height: 130px; }
+#char.stack .slot { position: absolute; bottom: 0; width: 92px; height: 100px; left: calc(4px + var(--i) * 26px); z-index: calc(3 - var(--i)); filter: saturate(calc(1 - var(--i) * .25)); }
+#char.stack .slot svg { width: 92px; height: 100px; }
+.group .bub { cursor: pointer; }
+
+/* the opening of Claude's last reply (Done), or why it looks stuck */
+.sub {
+  font-size: 11.5px; font-weight: 400; color: #6b4a5e; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sub[hidden], .qbox[hidden] { display: none; }
+.bub:hover .sub { -webkit-line-clamp: 5; }
+/* a question from Claude and its options */
+.qtxt { font-size: 12px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.qopts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.qopts button {
+  font: 600 11.5px/1.1 Ubuntu, "Noto Sans", system-ui, sans-serif; padding: 5px 8px; border-radius: 7px; border: 0;
+  background: #2c001e; color: #fff; cursor: pointer; max-width: 168px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.qopts.look button { background: #f1e6ec; color: #5a0f2c; }
+.qopts button:hover { filter: brightness(1.2); }
+.qopts button:focus-visible { outline: 2px solid #ff3d6e; outline-offset: 1px; }
+/* context used: a fuel gauge on the left; orange past 80% */
+.fuel {
+  position: absolute; left: 10px; bottom: 30px; width: 9px; height: 46px; border-radius: 5px;
+  background: #0d0009cc; box-shadow: inset 0 0 0 1.5px #ffffff40; overflow: hidden;
+}
+.fuel[hidden], .badge[hidden] { display: none; }
+.fuel i { position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 3px; background: #3ecf8e; transition: height .4s; }
+.fuel.warn i { background: #ff9f43; }
+.fuel.danger i { background: #ff3d3d; }
+.badge {
+  position: absolute; padding: 3px 7px; border-radius: 8px; border: 0;
+  background: #0d0009cc; color: #fff; font: 600 11px/1.2 Ubuntu, "Noto Sans", system-ui, sans-serif;
+}
+.files { left: 2px; bottom: 84px; cursor: pointer; }
+.files:hover { background: #2c001e; }
+.batt { right: 4px; bottom: 70px; color: #ffd27a; }
+.batt.tired { color: #ff8f8f; }
+/* you are looking at this session's terminal: step back */
+body > * { transition: opacity .5s; }
+body.seen > * { opacity: .32; }
+body.seen:hover > * { opacity: 1; }
+.pet.ack .dot { background: #9d8f98; }

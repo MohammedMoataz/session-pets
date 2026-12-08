@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Session pets: your day</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h1>Your day with Claude</h1>
+    <label style="flex-direction:row;align-items:center;margin:0">Day <select id="date"></select></label>
+  </div>
+  <div id="out"></div>
+  <p class="note">Counted while the pets app runs. Say "sync my days" in Claude Code to put the last two weeks on the project page.</p>
+</main>
+<script src="day-report.js"></script>
+<script src="report.js"></script>
+</body>
+</html>

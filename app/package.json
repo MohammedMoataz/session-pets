@@ -1,0 +1,15 @@
+{
+  "name": "session-pets",
+  "version": "0.1.0",
+  "description": "A floating desktop character for each running Claude Code session",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "./start.sh --fg",
+    "demo": "node demo.js",
+    "hub": "node ../hub/server.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+*.bak*
+*.tmp
+.playwright-mcp/
+# built from page.html by build.py (only needed to publish the claude.ai page)
+index.html
+# kept on this machine only
+team-photos/
+archive/

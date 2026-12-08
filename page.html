@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop Session Pets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE everyday maker project, now a living project page: playful pets, clear engineering
+   IDEA the user's own Ubuntu GNOME desktop with the real pets on it, plus a sticky-note backlog beside it
+   PICTURE a live mock desktop driven by hook events; under it the issues and enhancements board
+   COLOUR Ubuntu aubergine wallpaper, Ubuntu orange accent, state lights (blue, yellow, pink, mint, orange)
+   TYPE Ubuntu 700 display + Ubuntu text, Ubuntu Mono for code and terminals
+   LAYOUT title band with status, full-width desktop, controls | pipeline, then the board in three columns; stacks below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#fcf8fb,#1a0713);--ink:light-dark(#2c001e,#f6ecf2);--mut:light-dark(#6d5266,#c2a9b9);--panel:light-dark(#fff,#260b1d);--line:light-dark(#ead9e4,#43203a);--alt:light-dark(#f4e9f0,#22091a);--or:#e95420;--think:#6f9bff;--work:#f6c344;--need:#ff3d6e;--done:#3ecf8e;--idle:#c9bfc6;--stale:#ff9f43;--iss:light-dark(#c8143f,#ff7d9c);--enh:light-dark(#2f5fd0,#9db8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Ubuntu,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);font-weight:700;margin-bottom:12px}
+h3{font-size:18px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 10px;max-width:70ch}
+code,pre,.mono{font-family:"Ubuntu Mono",ui-monospace,monospace}
+code{overflow-wrap:anywhere;font-size:.95em}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end;padding-bottom:18px}
+.lede{color:var(--mut);font-size:17px;margin-top:12px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.fact{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap;display:flex;gap:7px;align-items:center}
+.fact .dot{--c:var(--done)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:0 max(5vw,16px) 18px;max-width:1240px;margin:0 auto;box-sizing:content-box}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;background:var(--panel)}
+nav.scroll a:hover{border-color:var(--or)}
+/* desktop */
+.desk{position:relative;border-radius:14px;overflow:hidden;height:480px;background:radial-gradient(120% 90% at 85% 0%,#e95420 0%,#a3325b 22%,#77216f 45%,#3d0a2f 72%,#2c001e 100%);box-shadow:0 18px 40px -24px #2c001e99;isolation:isolate;touch-action:pan-y}
+.desk svg.wall{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.bar{height:30px;background:#0d0009;color:#f3e9ef;font-size:13px;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+.bar span:nth-child(2){font-weight:700}
+.wins{display:flex;gap:14px;padding:16px 16px 0;justify-content:center}
+.win{width:260px;flex:0 1 260px;border-radius:9px;overflow:hidden;background:#300a24;box-shadow:0 10px 24px -10px #000a;font:13px/1.45 "Ubuntu Mono",monospace;color:#eee}
+.win .tb{background:#3a3036;color:#ddd;padding:5px 10px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.win .tb i{width:10px;height:10px;border-radius:50%;background:#6e6067;flex:none}
+.win .tb i:first-child{background:var(--or)}
+.win .tb span{overflow:hidden;text-overflow:ellipsis}
+.win .bd{padding:8px 10px;height:100px;overflow:hidden}
+.win .bd div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dimt{color:#b6a3ae}.y{color:var(--work)}.p{color:#ff8fab}.g{color:var(--done)}.b{color:#9fbcff}
+.hint{color:#fbe9f2;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.pets{position:absolute;inset:0;pointer-events:none}
+.cables{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.cables .ce{fill:none;stroke:#fff;stroke-opacity:.45;stroke-width:6.5;stroke-linecap:round}
+.cables .cb{fill:none;stroke:#2f2a33;stroke-width:4;stroke-linecap:round}
+.cables .ch{fill:none;stroke:#fff;stroke-opacity:.25;stroke-width:1.2;stroke-linecap:round}
+.cables .pl{fill:#4a4450;stroke:#1d1820;stroke-width:1}
+.kid{position:absolute;width:96px;margin-left:-48px;display:flex;flex-direction:column;align-items:center;cursor:grab;transition:opacity .5s,transform .5s;background:none;border:0;padding:0;color:inherit;font:inherit;pointer-events:auto;touch-action:none}
+.kid.dragging{cursor:grabbing;transition:none}
+.kid:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:10px}
+.kid .rbh{width:60px;height:65px}.kid .rbh svg{width:100%;height:100%}
+.kid .kb{background:#fff;color:#2c001e;border-radius:9px;padding:3px 7px;font-size:11px;font-weight:500;white-space:nowrap;max-width:120px;display:flex;gap:4px;align-items:center;box-shadow:0 4px 10px -5px #0008;margin-bottom:3px}
+.kid .kb .t{overflow:hidden;text-overflow:ellipsis}
+.kid .kb .dot{width:7px;height:7px;background:var(--light)}
+.kid.needs .kb{background:#fff0f4;outline:2px solid var(--need)}
+.kid .kt{background:#0d0009cc;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;white-space:nowrap;max-width:100px;overflow:hidden;text-overflow:ellipsis}
+.kid.leaving{opacity:0;transform:translateY(14px) scale(.6)}
+.pet{position:absolute;bottom:10px;width:150px;margin-left:-75px;display:flex;flex-direction:column;align-items:center;cursor:grab;transition:opacity .6s,transform .6s;background:none;border:0;padding:0;color:inherit;font:inherit;pointer-events:auto;touch-action:none}
+.pet.dragging{cursor:grabbing;transition:none}
+.pet:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:12px}
+.pet .rbh{width:112px;height:121px}.pet .rbh svg{width:100%;height:100%}
+.pet .dot{background:var(--light)}
+.tag{background:#0d0009cc;color:#fff;border-radius:7px;padding:2px 9px;font-size:13px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.bub{position:absolute;bottom:146px;left:50%;transform:translateX(-50%);background:#fff;color:#2c001e;border-radius:12px;padding:5px 10px;font-size:13px;font-weight:500;white-space:nowrap;max-width:190px;box-shadow:0 6px 14px -6px #0008;display:flex;gap:6px;align-items:center}
+.bub .t{overflow:hidden;text-overflow:ellipsis}
+.bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+.pet.needs .bub{background:#fff0f4;outline:2px solid var(--need)}
+.pet.needs .bub::after{border-top-color:#fff0f4}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c,var(--idle))}
+.pet.leaving{opacity:0;transform:translateY(30px) scale(.6)}
+/* lab */
+.lab{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card>h3{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#days,#refs{--dr-ink:var(--ink);--dr-mut:var(--mut);--dr-line:var(--line);--dr-chip:var(--panel);--dr-track:var(--alt)}
+.dayhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.daylab{display:flex;gap:8px;align-items:center;color:var(--mut)}.daylab[hidden]{display:none}
+.dayhead select{min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:15px;padding:0 10px}
+.refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:18px}
+.refs .card h3{margin:0 0 6px;font-size:17px}
+.refs .card p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.refs ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.refs a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px;overflow-wrap:anywhere}
+.refs a:focus-visible{outline:2px solid var(--or);outline-offset:2px;border-radius:3px}
+.refs li span{display:block;color:var(--mut);font-size:13px}
+.row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.who{display:flex;gap:8px;align-items:flex-start;font-weight:500}
+.who small{display:block;margin-top:3px}
+.sw{width:14px;height:14px;border-radius:4px;flex:none;margin-top:3px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;cursor:pointer}
+.bt{min-height:44px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px}
+.bt:hover{border-color:var(--or)}
+.bt:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.bt.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:500}
+.bt.sm{min-height:36px;padding:0 10px;font-size:13px}
+.chip{font-size:13px;border-radius:999px;padding:2px 9px;background:color-mix(in srgb,var(--c) 24%,transparent);white-space:nowrap;font-weight:500}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 14px}
+.step{border:1px solid var(--line);border-radius:9px;padding:8px;font-size:13px;line-height:1.35;background:var(--bg)}
+.step b{display:block;font-size:14px}
+.step span{color:var(--mut);overflow-wrap:anywhere}
+.step.on{background:color-mix(in srgb,var(--or) 18%,var(--bg));border-color:var(--or)}
+.log{list-style:none;margin:0;padding:0;font:14px/1.5 "Ubuntu Mono",monospace;max-height:150px;overflow:auto}
+.log li{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:3px 0;border-top:1px dashed var(--line)}
+.log time{color:var(--mut)}
+.log em{font-style:normal;color:var(--or)}
+.sbx{padding:14px 16px 4px}.sbx p{margin:0 0 12px;font-size:15px}
+pre{background:#300a24;color:#f2e6ee;border-radius:10px;padding:14px;margin:0;font-size:14px;line-height:1.45;overflow-x:auto}
+.file{font-size:13px;color:var(--mut);margin:0 0 4px}
+.note{font-size:14px;color:var(--mut);margin-top:14px}
+/* board */
+.alt{background:var(--alt)}
+.bhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.add{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto auto;gap:10px;align-items:end;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.add label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+input[type=text],textarea,select{font:16px/1.4 Ubuntu,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:9px;padding:10px 12px;min-height:44px;width:100%}
+textarea{resize:vertical;min-height:44px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg button{min-height:42px;padding:0 12px;border:0;background:none;color:var(--ink);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+.status{font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.status .dot{--c:var(--done)}
+.status.off .dot{--c:var(--stale)}
+.status button{background:none;border:0;color:var(--or);text-decoration:underline;padding:0;font-size:14px;min-height:0}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.col{background:color-mix(in srgb,var(--panel) 60%,transparent);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:160px}
+.col h3{display:flex;justify-content:space-between;font-size:16px;margin-bottom:10px}
+.col h3 span{color:var(--mut);font-weight:400}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 var(--line)}
+.item .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.efields[hidden]{display:none!important}
+#pAi[hidden]{display:none}
+.rarch{margin-top:22px}.rarch summary{cursor:pointer;font-weight:700;padding:6px 0}.rarch .rcard{opacity:.75}
+.prompt{white-space:pre-wrap;background:var(--alt);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;margin:0 0 8px}
+.islots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.islot{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;justify-items:start}.ithumb{width:100%;height:96px;border-radius:8px;background:repeating-conic-gradient(var(--alt) 0 25%,var(--panel) 0 50%) 0 0/16px 16px;display:grid;place-items:center}.ithumb img{max-width:100%;max-height:96px}.islot input[type=file]{max-width:100%;font-size:12px}
+.skins{display:inline-flex;gap:6px;flex-wrap:wrap}.skin{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0003;cursor:pointer}.pnote,.pown{font-size:13px;color:var(--mut,#6b4a5e);margin:0}
+.kind{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;color:#fff}
+.kind.issue{background:var(--iss)}.kind.enhancement{background:var(--enh)}
+.pri{font-size:13px;color:var(--mut)}
+.pri.high{color:var(--iss);font-weight:700}
+.item h4{margin:0 0 4px;font-size:16px;line-height:1.3}
+.item p{font-size:14px;color:var(--mut);margin:0 0 8px;white-space:pre-wrap}
+.item .btns{gap:4px}
+.item .edit{display:grid;gap:8px}
+.empty{color:var(--mut);font-size:14px;padding:8px 2px}
+/* robots */
+.rtools{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.rtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:4px 0 16px}
+.rtabs button{min-height:42px;padding:0 14px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--muted,var(--ink));font-size:14px;cursor:pointer}
+.rtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.rtabs button span{opacity:.6;font-weight:400;margin-left:5px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px}
+.rcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.rstage{height:168px;display:grid;place-items:center;background:radial-gradient(90% 80% at 70% 0%,#77216f,#3d0a2f 60%,#2c001e)}
+.rstage .rbh{width:120px;height:130px}.rstage .rbh svg{width:100%;height:100%}
+.rcard.off .rstage{background:#3a3036}.rcard.off .robot *{animation:none!important}.rcard.off .rbh{opacity:.55}
+.rinfo{padding:12px;display:grid;gap:8px;flex:1}
+.rinfo h4{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rinfo p{margin:0;font-size:13px;color:var(--mut)}
+.sws{display:flex;gap:4px}.sws i{width:14px;height:14px;border-radius:4px;border:1px solid #0003}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;min-height:32px}
+.check input{width:20px;height:20px;accent-color:var(--or);margin:0}
+.editor{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;background:var(--panel);border:2px solid var(--or);border-radius:14px;padding:16px;margin-bottom:18px}
+.editor[hidden]{display:none}
+.editor .rstage{height:auto;min-height:250px;border-radius:10px}
+.editor .rstage .rbh{width:230px;height:249px}
+.editor .rstage{min-height:300px;position:sticky;top:12px}
+.editor .rstage.light{background:#f3eee9}.editor .rstage.dark{background:#111}.editor .rstage.term{background:#300a24}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px 12px;margin:0;min-width:0}
+legend{font-weight:600;color:var(--ink);padding:0 6px;font-size:14px}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+.fgrid .bt{align-self:end;justify-self:start}
+.efields output{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:auto}
+.efields .lt{display:flex;gap:8px;align-items:baseline}
+.efields label.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink);align-self:end}
+input[type=range]{width:100%;accent-color:var(--or);min-height:28px}
+.efields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.efields label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.efields .full{grid-column:1/-1}
+.colors{display:flex;gap:14px;flex-wrap:wrap}
+.colors label{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:9px;padding:2px;background:var(--bg);cursor:pointer}
+.estates{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+/* parts, map, code */
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:20px}
+.part p{font-size:15px;color:var(--mut)}
+.part .n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--or);color:#fff;font-weight:700;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;margin-top:16px;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:14px}
+td:first-child{white-space:nowrap}
+.code{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.code .card{padding:0;overflow:hidden;background:#300a24;border:0}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 14px;background:#3a3036;color:#eee;font-size:14px;gap:10px}
+.ch .bt{min-height:36px;background:#4b3f46;border-color:#5d4f57;color:#fff}
+.code pre{border-radius:0;max-height:460px}
+.files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin-top:16px;font-size:15px}
+.files div{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.files code{flex:none;min-width:12em}
+.files span{color:var(--mut)}
+.chosen{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-top:16px}
+.chosen div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.chosen b{display:block;font-size:14px;color:var(--mut);font-weight:400}
+@media(max-width:900px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}.code,.files{grid-template-columns:minmax(0,1fr)}.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .wide{grid-column:1/-1}}
+@media(max-width:760px){.lab,.cols{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}.facts{justify-content:flex-start}.win:nth-child(n+3){display:none}}
+@media(max-width:900px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.editor{grid-template-columns:minmax(0,1fr)}.editor .rstage{position:static}}
+@media(max-width:600px){.desk{height:340px}.wins,.hint{display:none}.parts{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.pet{width:100px;margin-left:-50px}.pet .rbh{width:80px;height:87px}.kid{width:76px;margin-left:-38px}.kid .rbh{width:46px;height:50px}.kid .kb{max-width:90px}.bub{bottom:112px;font-size:12px;max-width:150px}.tag{max-width:100px}.editor{grid-template-columns:minmax(0,1fr)}.add{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mut);flex:none}}
+.localonly{display:none}html.local .localonly{display:inline}html.local .cloudonly{display:none}
+</style>
+</head>
+<body>
+<header class="band wrap top">
+  <div>
+    <h1>Session pets on your desktop</h1>
+    <p class="lede">Built and running since 7 December. Every Claude Code session gets a little character of its own (a stick figure, ball, toy, sea creature, monster or car), picked at random from your roster, that shows what the session is doing. Design the roster here, try it in the simulator, and log issues and ideas on the board; Claude reads both directly.</p>
+  </div>
+  <div class="facts" aria-label="Current state">
+    <span class="fact"><span class="dot"></span>Running, starts at login</span><span class="fact">8 hooks installed</span><span class="fact">GNOME on X11</span>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#sim">Simulator</a><a href="#robots">Characters</a><a href="#board">Issues and enhancements</a><a href="#days">Your days</a><a href="#refs">Visual references</a><a href="#tools">Character tools</a><a href="#how">How it works</a><a href="#states">States</a><a href="#code">Code</a><a href="#built">What was built</a></nav>
+
+<main>
+<section class="band wrap" id="sim" style="padding-top:0" aria-label="Simulator">
+  <div class="desk" id="desk">
+    <svg class="wall" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path d="M-50 480C200 310 420 270 1050 340V480Z" fill="#2c001e" opacity=".45"/>
+      <path d="M-50 480C260 370 560 370 1050 430V480Z" fill="#1a0012" opacity=".55"/>
+      <circle cx="860" cy="70" r="160" fill="#fff" opacity=".05"/>
+    </svg>
+    <div class="bar"><span>Activities</span><span id="clock">Mon 14:32</span><span class="hint">Drag any robot, small ones too · click a waving one to answer it</span></div>
+    <div class="wins" id="wins"></div>
+    <svg class="cables" id="cables" aria-hidden="true"></svg>
+    <div class="pets" id="pets"></div>
+  </div>
+
+  <div class="lab">
+    <div class="card">
+      <h3>Sessions <span class="btns"><button class="bt" id="auto" aria-pressed="true">Pause autoplay</button><button class="bt pri" id="add">New session</button></span></h3>
+      <div id="rows"></div>
+    </div>
+    <div class="card">
+      <h3>What just happened</h3>
+      <div class="steps" id="steps">
+        <div class="step"><b>1 · Hook fires</b><span data-s="0">waiting</span></div>
+        <div class="step"><b>2 · report.py writes</b><span data-s="1">status file</span></div>
+        <div class="step"><b>3 · App sees it</b><span data-s="2">fs.watch</span></div>
+        <div class="step"><b>4 · Pet reacts</b><span data-s="3">animation</span></div>
+      </div>
+      <p class="file mono" id="fname">~/.claude/pets/status/…json</p>
+      <pre id="json" aria-live="polite"></pre>
+      <h3 style="margin-top:14px">Event log</h3>
+      <ul class="log" id="log"></ul>
+    </div>
+  </div>
+  <p class="note">The sessions in the simulator are made-up samples. The pets, states and bubble text match the app on your desktop.</p>
+</section>
+
+<section class="band wrap" id="robots">
+  <div class="bhead">
+    <div>
+      <h2>Your characters</h2>
+      <p>Stick figures, balls, toys, reef creatures, monsters and cars, one tab each. Each new session gets a random one from the pool and keeps it until the session ends. Change their hats, faces, patterns and colours, add new ones, or take some out of the pool. <span class="cloudonly">Then tell Claude “sync my robots” and the pets on your desktop change right away.</span><span class="localonly">Your changes go straight to the pets on your desktop.</span></p>
+    </div>
+    <div class="btns"><button class="bt" id="rCopy">Copy roster as JSON</button><button class="bt" id="pNew" hidden>New teammate</button><button class="bt pri" id="sNew">New stick figure</button><button class="bt pri" id="bNew">New ball</button><button class="bt pri" id="tNew">New toy</button><button class="bt pri" id="fNew">New reef creature</button><button class="bt pri" id="mNew">New monster</button><button class="bt pri" id="cNew">New car</button><button class="bt" id="iNew" hidden>New image character</button><button class="bt pri" id="rNew" hidden>New random robot</button></div>
+  </div>
+  <div class="editor" id="editor" hidden>
+    <div>
+      <div class="rstage rb idle" id="eStage"><div class="rbh" id="ePrev"></div></div>
+      <div class="estates" id="eStates"></div>
+      <div class="estates" id="eBgs" role="group" aria-label="Preview background"><button type="button" class="bt sm" data-bg="">Desk</button><button type="button" class="bt sm" data-bg="light">Light</button><button type="button" class="bt sm" data-bg="dark">Dark</button><button type="button" class="bt sm" data-bg="term">Terminal</button></div>
+    </div>
+    <form class="efields" id="eForm" autocomplete="off">
+      <label class="full">Name<input type="text" id="eName" maxlength="40" required></label>
+      <fieldset class="full"><legend>Build</legend><div class="fgrid">
+        <label>Body<select id="eBody"></select></label>
+        <label>Eyes<select id="eEyes"></select></label>
+        <label>Moves on<select id="eMove"></select></label>
+        <label>Arms<select id="eArms"></select></label>
+        <label>Wears<select id="eAcc"></select></label>
+        <label>Expression<select id="eLids"></select></label>
+      </div></fieldset>
+      <fieldset class="full"><legend>Shape</legend><div class="fgrid sliders">
+        <label><span class="lt">Body width<output id="oBw"></output></span><input type="range" id="eBw"></label>
+        <label><span class="lt">Body height<output id="oBh"></output></span><input type="range" id="eBh"></label>
+        <label><span class="lt">Head size<output id="oHs"></output></span><input type="range" id="eHs"></label>
+        <label><span class="lt">Eye size<output id="oEs"></output></span><input type="range" id="eEs"></label>
+        <label><span class="lt">Antenna<output id="oAnt"></output></span><input type="range" id="eAnt"></label>
+        <button class="bt sm" type="button" id="eShapeReset">Reset shape</button>
+      </div></fieldset>
+      <fieldset class="full"><legend>Finish</legend><div class="fgrid">
+        <label>Material<select id="eMat"></select></label>
+        <label>Markings<select id="eMarks"></select></label>
+        <label><span class="lt">Shine<output id="oGloss"></output></span><input type="range" id="eGloss"></label>
+        <label><span class="lt">Wear<output id="oWear"></output></span><input type="range" id="eWear"></label>
+        <label>Stencil on the body<input type="text" id="eStencil" maxlength="7" placeholder="e.g. WX-7" spellcheck="false"></label>
+        <label class="check"><input type="checkbox" id="eRivets"> Rivets</label>
+      </div></fieldset>
+      <fieldset class="full"><legend>Colours</legend>
+        <div class="colors"><label><input type="color" id="eC1"> Body</label><label><input type="color" id="eC2"> Trim</label><label><input type="color" id="eC3"> Frame and joints</label><label><input type="color" id="eEye"> Eyes and lights</label><button class="bt sm" type="button" id="eShuffle">Shuffle colours</button></div>
+      </fieldset>
+      <label class="check full"><input type="checkbox" id="eOn"> In the random pool</label>
+      <div class="btns full"><button class="bt pri" type="submit">Save robot</button><button class="bt" type="button" id="eRand">Randomise everything</button><button class="bt" type="button" id="eCancel">Cancel</button></div>
+    </form>
+    <form class="efields" id="pForm" autocomplete="off" hidden>
+      <label class="full">Name<input type="text" id="pName" maxlength="40" required></label>
+      <fieldset class="full" id="pAi" hidden><legend>Make the look from a photo</legend>
+        <div class="fgrid"><label>Choose a photo<input type="file" id="pFile" accept="image/jpeg,image/png,image/webp"></label></div>
+        <p class="pnote" id="pAiNote" role="status">Claude looks at the photo and picks an animal that suits the person, with their glasses and what they wear on their head. Only the drawn animal is kept: the photo is not saved anywhere. Then adjust anything by hand.</p>
+      </fieldset>
+      <fieldset class="full"><legend>Animal</legend><div class="fgrid">
+        <label>Animal<select id="pSpecies"></select></label>
+        <label>Expression<select id="pSmile"></select></label>
+        <label>Eyebrows<select id="pBrows"></select></label>
+        <label>Glasses<select id="pGlasses"></select></label>
+        <label>Wears<select id="pAcc"></select></label>
+        <label><span class="lt">Head size<output id="oPHs"></output></span><input type="range" id="pHs"></label>
+      </div></fieldset>
+      <fieldset class="full"><legend>Colours</legend>
+        <div class="colors"><label><input type="color" id="pSkin"> Body</label><label><input type="color" id="pHairc"> Markings, fins, shell or tail</label><label><input type="color" id="pFur2"> Muzzle, belly and light parts</label><label><input type="color" id="pEye"> Eyes</label></div>
+        <p class="pnote">Picking another animal sets its own colours; change them here afterwards.</p>
+      </fieldset>
+      <p class="full pnote">A teammate is never handed out at random. Right-click a pet on your desktop and choose “Whose session is this?”, or “Always use … for this project”.</p>
+      <div class="btns full"><button class="bt pri" type="submit">Save teammate</button><button class="bt" type="button" id="pCancel">Cancel</button></div>
+    </form>
+    <form class="efields" id="gForm" autocomplete="off" hidden>
+      <label class="full">Name<input type="text" id="gName" maxlength="40" required></label>
+      <fieldset class="full"><legend>Look</legend><div class="fgrid" id="gSel"></div></fieldset>
+      <fieldset class="full"><legend>Colours</legend><div class="colors" id="gCol"></div></fieldset>
+      <label class="check full"><input type="checkbox" id="gOn"> In the random pool</label>
+      <div class="btns full"><button class="bt pri" type="submit">Save</button><button class="bt" type="button" id="gRand">Randomise</button><button class="bt" type="button" id="gCancel">Cancel</button></div>
+    </form>
+    <form class="efields" id="iForm" autocomplete="off" hidden>
+      <label class="full">Name<input type="text" id="iName" maxlength="40" required></label>
+      <fieldset class="full"><legend>Pictures, one per pose</legend>
+        <p class="pnote">Pictures of the same character on a transparent background (PNG or WebP work best), made with any tool from “Character tools”. Ready is needed; a missing pose uses the closest one (Thinking uses Working, Dozing uses Done). Try the poses with the buttons under the preview.</p>
+        <div class="islots" id="iSlots"></div>
+      </fieldset>
+      <fieldset class="full"><legend>Size</legend><div class="fgrid sliders"><label><span class="lt">Size on the desktop<output id="oISize"></output></span><input type="range" id="iSize" min="60" max="140" step="1"></label></div></fieldset>
+      <p class="full pnote" id="iNote" role="status"></p>
+      <div class="btns full"><button class="bt pri" type="submit">Save character</button><button class="bt" type="button" id="iPack">Download for the desktop</button><button class="bt" type="button" id="iCancel">Cancel</button></div>
+      <p class="full pnote">“Download for the desktop” saves one file to your Downloads folder; the pets app adds the character from it within seconds. Or tell Claude where your picture files are.</p>
+    </form>
+  </div>
+  <div class="rtools">
+    <div class="seg" role="group" aria-label="Preview state" id="rStates"></div>
+    <div class="status off" id="rSave" role="status"><span class="dot"></span><span id="rSaveText">Connecting…</span></div>
+  </div>
+  <div class="rtabs" role="tablist" aria-label="Character families" id="rTabs"></div>
+  <div class="rgrid" id="rgrid" role="tabpanel"></div>
+  <details class="rarch" id="rArchWrap" hidden><summary id="rArchSum">Archived</summary><p class="pnote">Archived characters are kept but never used. Restore one to use it again.</p><div class="rgrid" id="rArch"></div></details>
+</section>
+
+<section class="band alt" id="board">
+  <div class="wrap">
+    <div class="bhead">
+      <div>
+        <h2>Issues and enhancements</h2>
+        <p>Add what you notice while the pets run. Move items across as they are worked on. To hand the board to Claude, say “work through the session pets board” in Claude Code, or copy it below.</p>
+      </div>
+      <div class="btns"><button class="bt" id="copyBoard">Copy open items for Claude</button></div>
+    </div>
+    <form class="add" id="addForm" autocomplete="off">
+      <div class="seg" role="group" aria-label="Kind"><button type="button" data-k="issue" aria-pressed="true">Issue</button><button type="button" data-k="enhancement" aria-pressed="false">Enhancement</button></div>
+      <label>Title<input type="text" id="fTitle" required maxlength="140" placeholder="What you saw or want"></label>
+      <label>Details<textarea id="fNote" rows="1" maxlength="2000" placeholder="Optional: when it happens, what you expected"></textarea></label>
+      <label>Priority<select id="fPri"><option value="high">High</option><option value="normal" selected>Normal</option><option value="low">Low</option></select></label>
+      <button class="bt pri" type="submit">Add</button>
+    </form>
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="issue" aria-pressed="false">Issues</button><button type="button" data-f="enhancement" aria-pressed="false">Enhancements</button></div>
+      <div class="status off" id="saveState" role="status"><span class="dot"></span><span id="saveText">Connecting to the board…</span></div>
+    </div>
+    <div class="cols" id="cols"></div>
+  </div>
+</section>
+
+<section class="band wrap" id="days">
+  <div class="dayhead">
+    <div>
+      <h2>Your days</h2>
+      <p>How each session spent the day: time working, time waiting on you, permissions, test runs, subagents and files. The pets app counts it while it runs (tray menu → Your day…). <span class="cloudonly">Say “sync my days” in Claude Code to bring the last two weeks here.</span><span class="localonly">The last two weeks show here by themselves.</span></p>
+    </div>
+    <label class="daylab" id="dayLab" hidden>Day <select id="dayPick"></select></label>
+  </div>
+  <div id="dayOut"><p class="lede">No days synced yet.</p></div>
+</section>
+
+<section class="band alt" id="refs">
+  <div class="wrap">
+    <h2>Visual references</h2>
+    <p>Where to look for ideas on making the robots more real: worn materials, believable proportions, and true 3D robots with animation.</p>
+    <div class="refs">
+      <div class="card"><h3>Free animated 3D robots</h3><p>For a 3D version: free-to-use models whose walk, wave and idle moves could map to the pet states.</p><ul>
+        <li><a href="https://quaternius.itch.io/lowpoly-robot" target="_blank" rel="noopener">Quaternius LowPoly Robot</a><span>Free to use (CC0), 14 animations</span></li>
+        <li><a href="https://opengameart.org/content/animated-lowpoly-robot" target="_blank" rel="noopener">Same robot on OpenGameArt</a><span>Mirror download</span></li>
+        <li><a href="https://threejs.org/examples/models/gltf/RobotExpressive/" target="_blank" rel="noopener">three.js RobotExpressive model</a><span>Free to use (CC0), with facial expressions</span></li>
+        <li><a href="https://threejs.org/examples/webgl_animation_skinning_morph" target="_blank" rel="noopener">RobotExpressive live example</a><span>Shows its animations and expressions in the browser</span></li>
+      </ul></div>
+      <div class="card"><h3>Worn, characterful robots</h3><p>How dirt, scratches and rust tell a robot’s story.</p><ul>
+        <li><a href="https://www.goodreads.com/book/show/3101830" target="_blank" rel="noopener">The Art of WALL·E, Tim Hauser</a><span>The concept-art book</span></li>
+        <li><a href="https://parkablogs.com/content/book-review-art-of-wall-e" target="_blank" rel="noopener">Review with sample pages</a><span>A look inside the book</span></li>
+        <li><a href="https://kag3d.itch.io/animated-rusty-robot-3d-character" target="_blank" rel="noopener">Animated rusty robot</a><span>A rusty 3D character with animations</span></li>
+      </ul></div>
+      <div class="card"><h3>Materials and wear on ArtStation</h3><p>Painted metal, chipped edges and stylised shapes.</p><ul>
+        <li><a href="https://argentics.artstation.com/projects/3EJmzo" target="_blank" rel="noopener">Yellow Rivet</a></li>
+        <li><a href="https://sycev.artstation.com/projects/WXv90J" target="_blank" rel="noopener">Forgotten Robot</a></li>
+        <li><a href="https://maxx01.artstation.com/projects/zxawY4" target="_blank" rel="noopener">Small stylised robot</a></li>
+        <li><a href="https://jmodeler.artstation.com/projects/eR2AL6" target="_blank" rel="noopener">Stylised prop robot</a></li>
+      </ul></div>
+      <div class="card"><h3>Learn the craft</h3><p>From a sketch to a finished, weathered robot.</p><ul>
+        <li><a href="https://www.udemy.com/course/retro-robot-3d-game-art-from-concept-to-render/" target="_blank" rel="noopener">Retro robot, from concept to render</a><span>Udemy course</span></li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+
+<section class="band wrap" id="tools">
+  <h2>Character tools</h2>
+  <p>Tools for making characters in other styles: cinematic, mural, pin badge, clay, 3D, pixel or blocky. Make one picture per pose (Ready, Working, Needs you, Done, Dozing) of the same character on a transparent background, then add them under “Your robots and teammates” → New image character. Names and features change often; check each site. Before you upload someone’s photo, ask them, and check the site’s privacy setting: on some, images are public by default.</p>
+  <div class="refs">
+    <div class="card"><h3>2D images in many styles</h3><p>Text or a photo in, a character out: cinematic, mural, sticker, pin, comic, watercolour, clay.</p><ul>
+      <li><a href="https://gemini.google.com" target="_blank" rel="noopener">Google Gemini</a><span>Keeps a person recognisable while changing the style</span></li>
+      <li><a href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT images</a><span>Follows detailed style instructions; edit step by step</span></li>
+      <li><a href="https://www.midjourney.com" target="_blank" rel="noopener">Midjourney</a><span>The most artistic results; references keep one character the same</span></li>
+      <li><a href="https://leonardo.ai" target="_blank" rel="noopener">Leonardo.ai</a><span>Made for game and character art; character reference</span></li>
+      <li><a href="https://ideogram.ai" target="_blank" rel="noopener">Ideogram</a><span>Good with text in the picture, such as badges and pins</span></li>
+      <li><a href="https://www.recraft.ai" target="_blank" rel="noopener">Recraft</a><span>Vector (SVG), icon and flat styles, closest to the drawn pets</span></li>
+      <li><a href="https://firefly.adobe.com" target="_blank" rel="noopener">Adobe Firefly</a><span>Style presets, licensing safer for work</span></li>
+      <li><a href="https://www.canva.com" target="_blank" rel="noopener">Canva</a><span>Style presets inside a design tool</span></li>
+      <li><a href="https://www.krea.ai" target="_blank" rel="noopener">Krea</a><span>Real-time: sketch roughly and watch it change</span></li>
+    </ul></div>
+    <div class="card"><h3>3D characters</h3><p>Turn a picture or a prompt into a 3D model, then pose and render each state.</p><ul>
+      <li><a href="https://www.meshy.ai" target="_blank" rel="noopener">Meshy</a><span>Text or image to a 3D model</span></li>
+      <li><a href="https://www.tripo3d.ai" target="_blank" rel="noopener">Tripo</a><span>Text or image to a 3D model</span></li>
+      <li><a href="https://hyper3d.ai" target="_blank" rel="noopener">Hyper3D Rodin</a><span>Detailed models from images</span></li>
+      <li><a href="https://www.mixamo.com" target="_blank" rel="noopener">Mixamo</a><span>Free (Adobe): a skeleton and ready animations such as typing, waving and cheering</span></li>
+      <li><a href="https://vroid.com/en/studio" target="_blank" rel="noopener">VRoid Studio</a><span>Free: anime-style 3D avatars from sliders</span></li>
+      <li><a href="https://www.blender.org" target="_blank" rel="noopener">Blender</a><span>Free: the full 3D tool, to finish and render poses</span></li>
+    </ul></div>
+    <div class="card"><h3>Blocky, voxel and pixel</h3><p>Block-built and retro characters.</p><ul>
+      <li><a href="https://www.blockbench.net" target="_blank" rel="noopener">Blockbench</a><span>Free: blocky low-poly models and game-style skins</span></li>
+      <li><a href="https://minecraft.novaskin.me" target="_blank" rel="noopener">NovaSkin</a><span>Blocky skin editor in the browser</span></li>
+      <li><a href="https://ephtracy.github.io" target="_blank" rel="noopener">MagicaVoxel</a><span>Free voxel editor</span></li>
+      <li><a href="https://www.aseprite.org" target="_blank" rel="noopener">Aseprite</a><span>Pixel art and animation frames</span></li>
+      <li><a href="https://www.piskelapp.com" target="_blank" rel="noopener">Piskel</a><span>Free pixel-art editor in the browser</span></li>
+      <li><a href="https://www.pixellab.ai" target="_blank" rel="noopener">PixelLab</a><span>AI pixel-art characters and animation frames</span></li>
+    </ul></div>
+    <div class="card"><h3>Ready-made avatar styles</h3><p>Browse for a style to aim for.</p><ul>
+      <li><a href="https://www.openpeeps.com" target="_blank" rel="noopener">Open Peeps</a><span>Hand-drawn mix-and-match people, free to use (CC0)</span></li>
+      <li><a href="https://www.humaaans.com" target="_blank" rel="noopener">Humaaans</a><span>Flat full-body people, free to use (CC0)</span></li>
+      <li><a href="https://getavataaars.com" target="_blank" rel="noopener">Avataaars</a><span>Round, colourful cartoon heads</span></li>
+      <li><a href="https://www.dicebear.com" target="_blank" rel="noopener">DiceBear</a><span>About 30 avatar styles; each style has its own licence</span></li>
+    </ul></div>
+    <div class="card"><h3>A prompt that works across tools</h3><p>Ask for all the poses at once so the character stays the same:</p>
+      <pre class="prompt" id="toolPrompt">The same character in 5 poses, side by side: standing relaxed, typing on a laptop, raising one hand, thumbs up, asleep sitting down. Full body, plain transparent background, [style: cinematic / mural / pin badge / clay / pixel / blocky].</pre>
+      <button class="bt sm" type="button" data-copy="toolPrompt">Copy prompt</button>
+      <p style="margin-top:10px">Then cut each pose out as its own picture (most of these tools can remove the background).</p>
+    </div>
+  </div>
+</section>
+
+<section class="band wrap" id="how">
+  <h2>Four pieces make it work</h2>
+  <p>Claude Code doesn't share its live state with other programs, but it runs your commands on every session event. That is the only bridge needed.</p>
+  <div class="parts">
+    <div class="part"><span class="n">1</span><h3>Hooks</h3><p>Entries in <code>~/.claude/settings.json</code> run <code>report.py</code> on every session event. It records the tool being used and a short description in <code>~/.claude/pets/status/</code>, and each subagent’s own record in <code>~/.claude/pets/agents/</code>.</p></div>
+    <div class="part"><span class="n">2</span><h3>Session registry</h3><p>Claude Code keeps <code>~/.claude/sessions/&lt;pid&gt;.json</code> for every running session: its name and its busy, idle or waiting status. The app reads it every second; it decides which pets exist and what state they show.</p></div>
+    <div class="part"><span class="n">3</span><h3>Desktop app</h3><p>Electron in <code>~/work/session-pets/app</code>: one transparent, always-on-top window per session and a smaller one per subagent, ignored by the window manager, clickable only on the robots. A click-through layer beneath them draws the cables. Starts at login.</p></div>
+    <div class="part"><span class="n">4</span><h3>The robots</h3><p>Original little robots in the spirit of WALL-E, built from parts. The beacon light, eyes and motion show the state; each session gets a random robot from your roster.</p></div>
+  </div>
+</section>
+
+<section class="band alt" id="states">
+  <div class="wrap">
+    <h2>The pet follows the session’s real status</h2>
+    <p>Pets come from Claude Code’s own session registry (<code>~/.claude/sessions</code>): exactly one per running interactive session, named like its terminal tab, with the same busy, idle or waiting status the tab shows. Background routines get no pet. The hooks only add detail, such as which tool is running.</p>
+    <table class="stack">
+      <thead><tr><th>What Claude Code reports</th><th>State</th><th>What the pet does</th></tr></thead>
+      <tbody id="map"></tbody>
+    </table>
+    <p class="note">PreToolUse waits for its hooks, so <code>report.py</code> swallows every error and always exits 0; an exit code of 2 would block the tool.</p>
+  </div>
+</section>
+
+<section class="band wrap" id="code">
+  <h2>The code that is running</h2>
+  <p>The hook entries as they sit in your settings, and the hook script in full.</p>
+  <div class="code">
+    <div class="card"><div class="ch"><span class="mono">~/.claude/settings.json (pet hooks only)</span><button class="bt" data-copy="c1">Copy</button></div><pre><code id="c1">{{HOOKS}}</code></pre></div>
+    <div class="card"><div class="ch"><span class="mono">~/.claude/pets/report.py</span><button class="bt" data-copy="c2">Copy</button></div><pre><code id="c2">{{REPORT}}</code></pre></div>
+  </div>
+  <h3 style="margin-top:28px">Where everything lives</h3>
+  <div class="files">
+    <div><code>app/main.js</code><span>reads the session registry, one window per session, drag, menu</span></div>
+    <div><code>app/state.js</code><span>the state rules, tested by <code>node test-state.js</code></span></div>
+    <div><code>app/pet.html · pet.css</code><span>the character and its animations</span></div>
+    <div><code>app/pet.js</code><span>bubble text, stale check, chime, drag and poke</span></div>
+    <div><code>app/demo.js</code><span><code>npm run demo</code>: fake sessions for a minute</span></div>
+    <div><code>app/start.sh</code><span>starts it in the background; used at login</span></div>
+    <div><code>app/README.md</code><span>states, controls, how to undo</span></div>
+    <div><code>app/robots.js</code><span>every robot drawn from its parts; also runs on this page</span></div>
+    <div><code>app/active.py · focus.py</code><span>the window in front; bring a terminal tab forward</span></div>
+    <div><code>app/stats.js · day-report.js</code><span>your day: counted by the app, drawn here and in the app</span></div>
+    <div><code>app/askwin · phone · report</code><span>answer from the keyboard, phone alerts, your day</span></div>
+    <div><code>~/.config/autostart/</code><span><code>session-pets.desktop</code> runs start.sh at login</span></div>
+    <div><code>settings.json.bak-before-pets</code><span>your settings before the hooks were added</span></div>
+  </div>
+  <p class="note">App paths are under <code>~/work/session-pets/</code>.</p>
+
+  <h3 style="margin-top:28px" id="sandbox">Optional: turn on Chromium’s sandbox</h3>
+  <div class="card">
+    <div class="ch"><span class="mono">Needs an administrator (sudo), once</span><button class="bt" data-copy="c3">Copy</button></div>
+    <pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code id="c3">sudo chown root:root ~/work/session-pets/app/node_modules/electron/dist/chrome-sandbox &amp;&amp; sudo chmod 4755 ~/work/session-pets/app/node_modules/electron/dist/chrome-sandbox</code></pre>
+    <div class="sbx">
+      <p><b>What it does.</b> The pets run on Electron, which is built on Chromium. Chromium normally puts each window’s page in a <em>sandbox</em>: a locked-down process that cannot read your files or start programs, even if the page were hostile. On Ubuntu, building that sandbox needs a small helper file, <code>chrome-sandbox</code>, that is owned by root (<code>chown root:root</code>) and allowed to start with root rights (<code>chmod 4755</code>, the setuid bit). Only an administrator can set either.</p>
+      <p><b>Why it matters, and how much here.</b> Without it the app starts with <code>--no-sandbox</code> (<code>start.sh</code> picks this by itself) and works exactly the same. The sandbox guards against untrusted web pages. The pet windows only ever load the app’s own local files and never open a website, so there is little for it to contain. The only network use is the optional phone alert, sent by the app itself. Low risk without it; a little safer with it.</p>
+      <p><b>Status:</b> off: you have no sudo on this machine, so the app runs with <code>--no-sandbox</code>. If an administrator runs the line above, the next start uses the sandbox by itself. <code>npm install</code> puts the old helper back, so it would need running again after reinstalling the app’s packages. With sudo but no terminal, <code>pkexec sh -c '…'</code> asks for the password in a pop-up instead.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="built">
+  <div class="wrap">
+    <h2>What was built</h2>
+    <p>Your choices from the first version of this page, and how each landed.</p>
+    <div class="chosen">
+      <div><b>Characters</b>Robots in the spirit of WALL-E, random per session, managed on this page</div>
+      <div><b>Layout</b>Exactly one robot per running session, labelled with the session’s name</div>
+      <div><b>Built with</b>Electron 45, started with --no-sandbox</div>
+      <div><b>Sound</b>Two-note chime on “needs you”, one reminder after 3 minutes</div>
+      <div><b>Stuck warning</b>“No change for N min” after 10 quiet minutes while busy</div>
+      <div><b>Bubble</b>Tool name and a short description of the call</div>
+      <div><b>Answer from the pet</b>Allow or Deny a permission in the bubble while the terminal asks too (menu: every tool, only Bash, or off)</div>
+      <div><b>Jump to terminal</b>Click a robot: its GNOME Terminal tab comes to the front</div>
+      <div><b>Quiet mode</b>Small pets and no chime during calls (an app using the microphone) and full-screen windows; Super+Alt+Q forces it</div>
+      <div><b>Tray and hotkey</b>A robot icon in the top bar with every setting; Super+Alt+P shows all pets</div>
+      <div><b>Many sessions</b>Past five, the resting ones fold into one robot with a count; click it to see them all</div>
+      <div><b>Per-project look</b>Right-click: always use this robot for the project, and give it a hat, cap, reel, headphones, bow or flower</div>
+      <div><b>Screen and corner</b>Pick the screen and corner new pets start in, or line them all up there</div>
+      <div><b>Subagents</b>Each gets a smaller robot in its own window, on a cable to its main robot; drag it anywhere and the cable follows</div>
+      <div><b>Stick figures and balls</b>The built-in set: 13 stick figures (hats, hair, glasses, shades, scarves, ties, capes, builds) and 7 balls (football, basketball, tennis, beach, swirl, spots). They type, wave, think and cheer like the others; the balls bounce. All earlier robots and teammates were removed (a copy is kept in session-pets/archive)</div>
+      <div><b>Toys</b>8 original toy-box characters: a teddy bear, tin soldier, rubber duck, jack-in-the-box, wind-up robot, rag doll, spinning top and letter block. The wind-up key turns, the top wobbles while it works and the jack springs up when it needs you</div>
+      <div><b>Reef, Monsters and Cars</b>Nine original characters in three tabs: a pufferfish, a seahorse and an octopus that float; a shaggy horned monster, a three-eyed blob and a tiny big-eared one; and a roadster, a camper van and a dump truck seen from the front, with headlight eyes, that rev while they work. All new designs, not film characters</div>
+      <div><b>Image characters</b>A character made of pictures, one per pose, from any drawing, 3D or AI image tool (see Character tools). “Download for the desktop” saves a pack the pets app adds by itself</div>
+      <div><b>Archive</b>Robots and teammates can be archived and restored; with every robot archived, sessions get teammates</div>
+      <div><b>Hauler and Drift</b>Two new original robots: a rusty hopper-bin hauler with a scanner slot on treads, and a floating teardrop with a porthole eye and fins. Their parts are new choices in the editor</div>
+      <div><b>Realistic robots</b>Painted metal, brushed steel, chrome or plastic, shine, wear from new to scrapyard, proportions, expressions, markings and a stencil, all in the editor</div>
+      <div><b>What it did</b>A finished pet shows the first sentence of Claude’s last reply</div>
+      <div><b>Questions</b>Claude’s question and its options in the bubble; click one to answer it (one single-choice question; tested)</div>
+      <div><b>Files changed</b>A ✎ badge with the files changed this turn; click it to open one in VS Code</div>
+      <div><b>Context gauge</b>A fuel gauge from 50% context used, orange past 80%, so you can /compact on your own terms</div>
+      <div><b>Usage limits</b>The tray icon gets an amber dot at 80% of the 5-hour or weekly limit; at 95% every pet looks tired</div>
+      <div><b>Going in circles</b>The same call three times, or the same test failing three runs in a row: dizzy eyes and one chime</div>
+      <div><b>Already looking</b>The pet of the terminal tab in front fades, and its Done counts as seen</div>
+      <div><b>Keyboard</b>Super+Alt+A opens the oldest waiting permission: Enter allows, D denies, 1–4 answer a question, Esc leaves it</div>
+      <div><b>Sounds</b>One chime, each session’s own three-note tune, or its name spoken (tray menu)</div>
+      <div><b>Phone</b>Away from the keyboard and a session needs you: one message to your ntfy topic (off until you set it up)</div>
+      <div><b>Your day</b>Working and waiting time, permissions, tests, subagents and files per session, in the app and on this page</div>
+      <div><b>Wayland</b>Starts through XWayland there so the pets still float; jumping to a terminal and the fade need X11 windows (not tried on Wayland)</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{{ROBOTS}}
+</script>
+<script>
+{{DAYREPORT}}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const clock=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const hex=()=>Math.random().toString(16).slice(2,8);
+
+/* ---------- simulator ---------- */
+const ST={idle:['Ready','var(--idle)'],thinking:['Thinking','var(--think)'],working:['Working','var(--work)'],needs:['Needs you','var(--need)'],done:['Done','var(--done)'],stale:['Looks stuck','var(--stale)'],compacting:['Tidying up','#b28cff'],leaving:['Leaving','var(--idle)']};
+const PROJ=['shomooly-api','factory-videos','dashboard','motion-export','site'];
+const NAMES={'shomooly-api':'Checkout fix','factory-videos':'Factory Videos','dashboard':'Dashboard','motion-export':'Motion export','site':'Landing page'};
+const TOOLS=[['Bash','Run the test suite'],['Edit','checkout.ts'],['Read','README.md'],['Grep','useAuth'],['WebFetch','docs.anthropic.com'],['Bash','Show working tree status']];
+let ses=[
+ {id:'a1f3c2',proj:'shomooly-api',state:'working',tool:'Bash',detail:'Run the test suite',x:.22,since:Date.now()},
+ {id:'7c20e4',proj:'factory-videos',state:'needs',tool:'Bash',detail:'ffmpeg -i out.mp4',x:.5,since:Date.now()},
+ {id:'e9b1d7',proj:'dashboard',state:'done',tool:null,detail:'',x:.78,since:Date.now()-26*60000}
+];
+/* robot roster: shared by the simulator and the manager below */
+let roster=Robots.DEFAULTS.map(Robots.clean);
+const pool=()=>{const live=roster.filter(r=>!r.archived),all=live.filter(r=>r.kind!=='person'&&r.kind!=='image'),on=all.filter(r=>r.enabled),ppl=live.filter(r=>r.kind==='person'||r.kind==='image');return on.length?on:all.length?all:ppl.length?ppl:Robots.DEFAULTS.map(Robots.clean)};
+function robotOf(s){
+ const live=pool();let r=live.find(x=>x.id===s.robot);
+ if(!r){const taken=ses.filter(x=>x!==s).map(x=>x.robot),free=live.filter(x=>!taken.includes(x.id));r=rnd(free.length?free:live);s.robot=r.id}
+ return r;
+}
+const ASKS={AskUserQuestion:'Has a question',ExitPlanMode:'Plan ready for you'};
+function bubble(s){
+ switch(s.state){
+  case'thinking':return'Thinking…';
+  case'working':return s.detail?`${s.tool} · ${s.detail}`:s.tool;
+  case'needs':return ASKS[s.tool]||`Needs you · allow ${s.tool}?`;
+  case'done':{const m=Math.floor((Date.now()-s.since)/60000);return m>=20?`Dozing · done ${m} min ago`:m>=1?`Done · ${m} min ago`:'Done · your turn'}
+  case'stale':return'No change for 12 min';
+  case'compacting':return'Tidying up its memory…';
+  case'leaving':return'Bye';
+  default:return'Ready';
+ }
+}
+function term(s){
+ const h=`<div class="dimt">~/work/${esc(s.proj)}</div>`,t=esc(s.tool),d=esc(s.detail);
+ const m={idle:`<div class="g">✻ Welcome back</div><div>&gt; <span class="dimt">_</span></div>`,
+  thinking:`<div>&gt; fix the failing checkout test</div><div class="b">✻ Thinking…</div>`,
+  working:`<div>&gt; fix the failing checkout test</div><div class="y">● ${t}(${d})</div><div class="dimt">  ⎿ running…</div>`,
+  needs:ASKS[s.tool]?`<div class="y">● ${t}</div><div class="p">${esc(ASKS[s.tool])}</div><div>❯ 1. Option A   2. Option B</div>`:`<div class="y">● ${t}(${d})</div><div class="p">Do you want to proceed?</div><div>❯ 1. Yes   2. No</div>`,
+  done:`<div class="g">● Done. All 214 tests pass.</div><div>&gt; <span class="dimt">_</span></div>`,
+  stale:`<div class="y">● Bash(npm run build)</div><div class="dimt">  ⎿ running… 12m</div>`,
+  compacting:`<div>&gt; /compact</div><div class="b">✻ Compacting conversation…</div>`,
+  leaving:`<div class="dimt">Session ended.</div>`};
+ return h+(m[s.state]||'');
+}
+const petsEl=$('pets'),rowsEl=$('rows');
+function render(){
+ for(const s of ses){
+  let p=document.getElementById('p'+s.id);
+  if(!p){
+   p=document.createElement('button');p.id='p'+s.id;p.type='button';
+   p.innerHTML=`<div class="bub"><span class="dot"></span><span class="t"></span></div><div class="rbh"></div><span class="tag"></span>`;
+   p.classList.add('enter');setTimeout(()=>p.classList.remove('enter'),600);
+   bindDrag(p,s);petsEl.appendChild(p);
+  }
+  const spec=robotOf(s),rj=JSON.stringify(spec);
+  if(p.dataset.rj!==rj){p.dataset.rj=rj;Robots.paint(p.querySelector('.rbh'),spec)}
+  p.classList.remove('idle','thinking','working','needs','done','stale','compacting','leaving');p.classList.add('pet','rb',s.state);
+  p.classList.toggle('sleep',(s.state==='done'||s.state==='idle')&&Date.now()-s.since>=20*60000);
+  p.classList.toggle('cheer',s.react==='cheer');p.classList.toggle('wince',s.react==='wince');
+  p.style.left=(s.x*100)+'%';
+  p.querySelector('.t').textContent=s.react?(s.react==='cheer'?'Tests pass':'Tests failed'):bubble(s);
+  p.querySelector('.tag').textContent=NAMES[s.proj]||s.proj;p.querySelector('.tag').title=spec.name+' · ~/work/'+s.proj;
+  p.setAttribute('aria-label',`${s.proj}: ${bubble(s)}`);
+ }
+ const live=ses.filter(s=>s.state!=='leaving');
+ $('wins').innerHTML=live.slice(0,3).map(s=>`<div class="win"><div class="tb"><i></i><i></i><i></i><span>${esc(NAMES[s.proj]||s.proj)}</span></div><div class="bd">${term(s)}</div></div>`).join('');
+ renderKids();
+ const key=live.map(s=>s.id).join();
+ if(rowsEl.dataset.k===key&&key){for(const s of live){rowsEl.querySelector(`[data-id="${s.id}"]`).parentElement.querySelector('.sw').style.background=robotOf(s).c1;const c=rowsEl.querySelector(`[data-chip="${s.id}"]`);c.textContent=ST[s.state][0];c.style.setProperty('--c',ST[s.state][1])}return}
+ rowsEl.dataset.k=key;
+ rowsEl.innerHTML=live.map(s=>`<div class="row"><div class="who"><span class="sw" style="background:${robotOf(s).c1}"></span><span>${esc(NAMES[s.proj]||s.proj)}<small><span class="chip" data-chip="${s.id}" style="--c:${ST[s.state][1]}">${ST[s.state][0]}</span></small></span></div><div class="btns" data-id="${s.id}">
+<button class="bt" data-e="prompt">Prompt</button><button class="bt" data-e="tool">Tool</button><button class="bt" data-e="agent">Subagent</button><button class="bt" data-e="ask">Ask you</button><button class="bt" data-e="perm">Permission</button><button class="bt" data-e="test">Test run</button><button class="bt" data-e="compact">Compact</button><button class="bt" data-e="stop">Stop</button><button class="bt" data-e="quiet">Go quiet</button><button class="bt" data-e="end">End</button></div></div>`).join('')||'<p class="note">No sessions. Start one with New session.</p>';
+}
+/* ---------- subagents: smaller robots on cables, free to drag ---------- */
+const AGENTS=[['Find checkout tests','Explore'],['Review payment code','code-reviewer'],['Check cart totals','general-purpose'],['Scan the API docs','Explore'],['Write the migration','general-purpose']];
+const KSTATES=['idle','thinking','working','needs','done','stale'];
+const cablesEl=$('cables'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LIGHT={thinking:'#6f9bff',working:'#f6c344',needs:'#ff3d6e',done:'#3ecf8e'};
+const liveKids=s=>(s.kids||[]).filter(k=>!k.leaving);
+function kidText(k){
+ if(k.state==='working')return k.detail?`${k.tool} · ${k.detail}`:k.tool;
+ if(k.state==='done')return'Done';
+ return'Thinking…';
+}
+function kidRobot(s,k){
+ const live=pool();let r=live.find(x=>x.id===k.robot);
+ if(!r){const taken=[s.robot,...(s.kids||[]).map(x=>x.robot)],free=live.filter(x=>!taken.includes(x.id));r=rnd(free.length?free:live);k.robot=r.id}
+ return r;
+}
+/* where a new subagent first stands: beside its main robot, on the side with room */
+function kidSpot(s,slot){
+ const W=$('desk').clientWidth,step=W<600?74:92,dy=[0,58,0][slot]||0;
+ const left=-(102+slot*step),right=102+slot*step,cx=s.x*W;
+ return{dx:cx+left>44&&(s.x>.35||cx+right>W-44)?left:right,dy};
+}
+function clampKid(s,k){
+ const D=$('desk'),W=D.clientWidth,H=D.clientHeight,cx=s.x*W;if(W<200)return; // not laid out yet
+ k.dx=Math.min(W-44-cx,Math.max(44-cx,k.dx));k.dy=Math.min(H-190,Math.max(0,k.dy));
+}
+function placeKid(el,s,k){el.style.left=`calc(${(s.x*100).toFixed(2)}% + ${Math.round(k.dx)}px)`;el.style.bottom=(10+Math.round(k.dy))+'px'}
+function renderKids(){
+ const seen=new Set();
+ for(const s of ses)for(const k of s.kids||[]){
+  seen.add('k'+k.id);
+  if(k.dx==null){if($('desk').clientWidth<200)continue;Object.assign(k,kidSpot(s,k.slot));clampKid(s,k)}
+  let el=document.getElementById('k'+k.id);
+  if(!el){
+   el=document.createElement('button');el.type='button';el.id='k'+k.id;el.className='kid rb enter';
+   el.innerHTML='<div class="kb"><span class="dot"></span><span class="t"></span></div><div class="rbh"></div><span class="kt"></span>';
+   setTimeout(()=>el.classList.remove('enter'),600);bindKidDrag(el,s,k);petsEl.appendChild(el);
+  }
+  const spec=kidRobot(s,k),rj=JSON.stringify(spec);
+  if(el.dataset.rj!==rj){el.dataset.rj=rj;Robots.paint(el.querySelector('.rbh'),spec)}
+  el.classList.remove(...KSTATES);el.classList.add(k.state);el.classList.toggle('leaving',!!k.leaving||s.state==='leaving');
+  el.querySelector('.t').textContent=kidText(k);el.querySelector('.kt').textContent=k.label;
+  const who=NAMES[s.proj]||s.proj;
+  el.title=`${k.label} · ${k.type} subagent of ${who} · ${spec.name}`;
+  el.setAttribute('aria-label',`Subagent ${k.label} of ${who}: ${kidText(k)}. Arrow keys move it.`);
+  placeKid(el,s,k);
+ }
+ for(const el of [...petsEl.querySelectorAll('.kid')])if(!seen.has(el.id))el.remove();
+ drawCables();
+}
+let cableSig='';
+function drawCables(){
+ const D=$('desk').getBoundingClientRect(),parts=[],sig=[];
+ for(const s of ses){
+  const p=document.getElementById('p'+s.id);if(!p||s.state==='leaving')continue;
+  const m=p.querySelector('.rbh').getBoundingClientRect();
+  for(const k of liveKids(s)){
+   const el=document.getElementById('k'+k.id);if(!el)continue;
+   const r=el.querySelector('.rbh').getBoundingClientRect(),left=r.left+r.width/2<m.left+m.width/2,dir=left?-1:1;
+   const f={x:m.left-D.left+m.width*(left?.24:.76),y:m.top-D.top+m.height*.62},t={x:r.left-D.left+r.width*(left?.8:.2),y:r.top-D.top+r.height*.6};
+   const sag=Math.min(120,Math.max(18,Math.hypot(t.x-f.x,t.y-f.y)*.28)),n=v=>v.toFixed(1);
+   const d=`M${n(f.x)} ${n(f.y)}C${n(f.x+dir*24)} ${n(f.y+sag)} ${n(t.x-dir*24)} ${n(t.y+sag)} ${n(t.x)} ${n(t.y)}`;
+   sig.push(d+k.state);
+   parts.push(`<path class="ce" d="${d}"/><path class="cb" d="${d}"/><path class="ch" d="${d}"/><circle class="pl" cx="${n(t.x)}" cy="${n(t.y)}" r="3.5"/><circle class="pl" cx="${n(f.x)}" cy="${n(f.y)}" r="4"/>`);
+   if(!calm&&(k.state==='working'||k.state==='thinking'))parts.push(`<circle r="3.2" fill="${LIGHT[k.state]}"><animateMotion dur="${k.state==='working'?1.1:2.2}s" repeatCount="indefinite" path="${d}" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle>`);
+  }
+ }
+ const j=sig.join('|');if(j===cableSig)return;cableSig=j;cablesEl.innerHTML=parts.join('');
+}
+function bindKidDrag(el,s,k){
+ let start=null,moved=false;
+ el.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY,dx:k.dx,dy:k.dy};moved=false;el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(!start)return;const ddx=e.clientX-start.x,ddy=e.clientY-start.y;if(Math.hypot(ddx,ddy)>4){moved=true;el.classList.add('dragging')}if(moved){k.dx=start.dx+ddx;k.dy=start.dy-ddy;clampKid(s,k);placeKid(el,s,k);drawCables()}});
+ const end=()=>{if(!start)return;start=null;el.classList.remove('dragging');if(!moved)poke(el)};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',()=>{start=null;el.classList.remove('dragging')});
+ el.addEventListener('keydown',e=>{const m={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];if(m){k.dx+=m[0];k.dy+=m[1];clampKid(s,k);placeKid(el,s,k);drawCables();e.preventDefault()}});
+}
+function agentPulse(s,k,name){
+ const steps=[...document.querySelectorAll('.step')],spans=[...document.querySelectorAll('[data-s]')];
+ stepT.forEach(clearTimeout);steps.forEach(x=>x.classList.remove('on'));
+ const txt=[name,'subagent '+k.state,'agent file changed',k.leaving?'small robot leaves':kidText(k)];
+ steps.forEach((x,i)=>stepT.push(setTimeout(()=>{x.classList.add('on');spans[i].textContent=txt[i]},i*220)));
+ $('fname').textContent=`~/.claude/pets/agents/${s.id}…/${k.id}.json`;
+ const now=Math.floor(Date.now()/1000);
+ $('json').textContent=JSON.stringify({agent:k.id,session:s.id+'…',type:k.type,label:k.label,state:k.state,tool:k.state==='working'?k.tool:null,detail:k.state==='working'?k.detail:'',since:now,at:now},null,2);
+ const li=document.createElement('li');li.innerHTML='<time></time><em></em><span></span>';
+ li.children[0].textContent=clock();li.children[1].textContent=name;li.children[2].textContent=`${s.proj} · ${k.label}`+(k.state==='working'?' · '+k.tool:'');
+ const log=$('log');log.prepend(li);while(log.children.length>14)log.lastChild.remove();
+}
+function addKid(s){
+ const kids=s.kids||(s.kids=[]);if(liveKids(s).length>=3||s.state==='leaving')return;
+ const used=kids.map(k=>k.slot);let slot=0;while(used.includes(slot))slot++;
+ const [label,type]=rnd(AGENTS.filter(a=>!kids.some(k=>k.label===a[0])));
+ const k={id:hex(),label,type,state:'thinking',tool:null,detail:'',slot,dx:null,dy:0};
+ kids.push(k);
+ s.state='working';s.tool='Agent';s.detail=label;s.since=Date.now();
+ render();agentPulse(s,k,'SubagentStart');
+}
+function advanceKid(s,k){
+ if(k.leaving)return;
+ if(k.state==='done'){k.leaving=true;render();setTimeout(()=>{s.kids=(s.kids||[]).filter(x=>x!==k);render()},550);return}
+ if(k.state==='thinking'||Math.random()<.65){const t=rnd(TOOLS);k.state='working';k.tool=t[0];k.detail=t[1];render();agentPulse(s,k,'PreToolUse · in subagent');return}
+ k.state='done';render();agentPulse(s,k,'SubagentStop');
+}
+window.addEventListener('resize',()=>{for(const s of ses)for(const k of s.kids||[])if(k.dx!=null)clampKid(s,k);renderKids()});
+const EV={start:['SessionStart','idle'],prompt:['UserPromptSubmit','thinking'],tool:['PreToolUse','working'],ask:['PreToolUse · AskUserQuestion','needs'],post:['PostToolUse','thinking'],perm:['PermissionRequest','needs'],stop:['Stop','done'],quiet:['(no hook for 12 min)','stale'],end:['SessionEnd','gone'],compact:['PreCompact','compacting'],test:['PostToolUse · npm test','thinking']};
+let stepT=[];
+function pulse(s,ev){
+ const [name,state]=EV[ev],steps=[...document.querySelectorAll('.step')],spans=[...document.querySelectorAll('[data-s]')];
+ stepT.forEach(clearTimeout);steps.forEach(x=>x.classList.remove('on'));
+ const quiet=ev==='quiet';
+ const txt=quiet?['none for 12 min','file unchanged','checks every 15 s','No change for 12 min']:[name,state==='gone'?'file deleted':'state: '+state,state==='gone'?'pet removed':'file changed',state==='gone'?'shrinks and leaves':bubble(s)];
+ steps.forEach((x,i)=>stepT.push(setTimeout(()=>{x.classList.add('on');spans[i].textContent=txt[i]},i*220)));
+ $('fname').textContent=`~/.claude/pets/status/${s.id}….json`;
+ const now=Date.now()/1000;
+ $('json').textContent=state==='gone'?'(deleted)':JSON.stringify({session:s.id+'…',state:quiet?'working':state,project:s.proj,cwd:'/home/you/work/'+s.proj,tool:['working','needs'].includes(state)||quiet?s.tool:null,detail:['working','needs'].includes(state)||quiet?s.detail:'',event:quiet?'PreToolUse':name.split(' ')[0],pid:48213,since:Math.floor(now-(quiet?720:0)),at:Math.floor(now-(quiet?720:0))},null,2);
+ const li=document.createElement('li');li.innerHTML='<time></time><em></em><span></span>';
+ li.children[0].textContent=clock();li.children[1].textContent=name;li.children[2].textContent=s.proj+(state==='working'?' · '+s.tool:'');
+ const log=$('log');log.prepend(li);while(log.children.length>14)log.lastChild.remove();
+}
+function fire(id,ev){
+ const s=ses.find(x=>x.id===id);if(!s||s.state==='leaving')return;
+ if(ev==='tool'){const t=rnd(TOOLS);s.tool=t[0];s.detail=t[1];s.n=(s.n||0)+1}
+ if(ev==='ask'){s.tool='AskUserQuestion';s.detail=''}
+ if(ev==='perm'&&(!s.tool||ASKS[s.tool])){s.tool='Bash';s.detail='rm -rf dist'}
+ if(ev==='quiet'&&(!s.tool||ASKS[s.tool])){s.tool='Bash';s.detail='npm run build'}
+ if(ev==='prompt')s.n=0;
+ s.wait=0;
+ if(ev==='agent'){addKid(s);return}
+ if(ev==='test'){s.react=Math.random()<.7?'cheer':'wince';s.tool='Bash';s.detail='Run the test suite';setTimeout(()=>{s.react=null;render()},2800)}
+ if(ev==='stop')for(const k of liveKids(s))k.state='done';
+ if(ev==='end'){s.state='leaving';pulse(s,ev);render();setTimeout(()=>{ses=ses.filter(x=>x!==s);document.getElementById('p'+s.id)?.remove();render()},650);return}
+ const next=EV[ev][1];if(next!==s.state)s.since=Date.now();
+ s.state=next;pulse(s,ev);render();
+}
+function poke(p){p.classList.remove('poke');void p.offsetWidth;p.classList.add('poke');setTimeout(()=>p.classList.remove('poke'),450)}
+function bindDrag(p,s){
+ let start=null,moved=false;
+ p.addEventListener('pointerdown',e=>{start={x:e.clientX,sx:s.x};moved=false;p.setPointerCapture(e.pointerId)});
+ p.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x;if(Math.abs(dx)>4){moved=true;p.classList.add('dragging')}if(moved){const W=$('desk').clientWidth;s.x=Math.min(.94,Math.max(.06,start.sx+dx/W));p.style.left=(s.x*100)+'%';renderKids()}});
+ const end=()=>{if(!start)return;start=null;p.classList.remove('dragging');if(!moved){s.state==='needs'?fire(s.id,'post'):poke(p)}};
+ p.addEventListener('pointerup',end);p.addEventListener('pointercancel',()=>{start=null;p.classList.remove('dragging')});
+ p.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){s.x=Math.min(.94,Math.max(.06,s.x+(e.key==='ArrowLeft'?-.04:.04)));p.style.left=(s.x*100)+'%';renderKids();e.preventDefault()}if(e.key==='Enter'||e.key===' '){e.preventDefault();s.state==='needs'?fire(s.id,'post'):poke(p)}});
+}
+function addSession(){
+ const live=ses.filter(s=>s.state!=='leaving');if(live.length>=5)return;
+ const used=ses.map(s=>s.proj),proj=PROJ.find(p=>!used.includes(p))||'project-'+hex();
+ const xs=live.map(s=>s.x);let x=.15;for(const c of [.15,.35,.5,.65,.85])if(xs.every(v=>Math.abs(v-c)>.12)){x=c;break}
+ const s={id:hex(),proj,state:'idle',tool:null,detail:'',x,since:Date.now()};ses.push(s);pulse(s,'start');render();
+}
+rowsEl.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)fire(b.parentElement.dataset.id,b.dataset.e)});
+$('add').addEventListener('click',addSession);
+function step(){
+ const live=ses.filter(s=>s.state!=='leaving');if(!live.length)return;
+ const busy=ses.filter(x=>x.kids&&liveKids(x).length);
+ if(busy.length&&Math.random()<.55){const o=rnd(busy);advanceKid(o,rnd(liveKids(o)))}
+ const room=live.filter(x=>(x.state==='working'||x.state==='thinking')&&liveKids(x).length<3);
+ if(room.length&&Math.random()<.14){addKid(rnd(room));return}
+ const s=rnd(live);s.wait=(s.wait||0)+1;
+ if(liveKids(s).length&&s.state!=='needs')return; // its main robot waits for its subagents
+ switch(s.state){
+  case'idle':case'done':if(s.wait>2)fire(s.id,'prompt');break;
+  case'thinking':(s.n||0)>=3&&Math.random()<.5?fire(s.id,'stop'):Math.random()<.06?fire(s.id,'compact'):fire(s.id,'tool');break;
+  case'working':{const r=Math.random();r<.15?fire(s.id,'perm'):r<.22?fire(s.id,'ask'):r<.3?fire(s.id,'test'):fire(s.id,'post');break}
+  case'compacting':if(s.wait>2)fire(s.id,'post');break;
+  case'needs':case'stale':if(s.wait>5)fire(s.id,'post');break;
+ }
+}
+let timer=null;
+const setAuto=on=>{clearInterval(timer);timer=on?setInterval(step,1600):null;$('auto').textContent=on?'Pause autoplay':'Play autoplay';$('auto').setAttribute('aria-pressed',String(on))};
+$('auto').addEventListener('click',()=>setAuto(!timer));
+setAuto(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+const tick=()=>{const d=new Date();$('clock').textContent=d.toLocaleDateString('en',{weekday:'short'})+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+tick();setInterval(()=>{tick();for(const s of ses)if(s.state==='done'){const p=document.getElementById('p'+s.id);if(p)p.querySelector('.t').textContent=bubble(s)}},30000);
+ses[0].kids=[{id:'k1a',label:'Find checkout tests',type:'Explore',state:'working',tool:'Grep',detail:'checkout',slot:0,dx:null,dy:0},{id:'k2b',label:'Review payment code',type:'code-reviewer',state:'thinking',tool:null,detail:'',slot:1,dx:null,dy:0}];
+ses[0].tool='Agent';ses[0].detail='Find checkout tests';
+render();pulse(ses[1],'perm');
+
+/* ---------- state table ---------- */
+const MAP=[['Registry busy, and a hook says a tool is running','working','Hops with a spinning gear; bubble shows the tool and what it does'],['Registry busy, no tool running','thinking','Sways, eyes look up, blue light'],['Registry waiting: a permission, a question or a plan','needs','Jumps and waves, pink light, chime; names the tool when a hook says which'],['Registry busy right after you approve','working','Goes straight back to work instead of waving until the tool ends'],['Registry idle: finished, or you pressed Esc','done','Happy eyes, mint light, “Done · 4 min ago”'],['Registry idle before any prompt','idle','Ready, breathing and blinking'],['Busy with no sign of progress for 10 minutes','stale','Droops and lets off steam, orange light'],['PreCompact hook: the context is being compacted','compacting','Sweeps with a broom, purple light, “Tidying up its memory…”'],['Done or Ready for 20 minutes','(dozing)','Eyes close and Zzz floats up; wakes on the next event'],['A test command finishes (PostToolUse / PostToolUseFailure)','(cheer or wince)','Passing: jumps under confetti. Failing: flinches, red light. For about 3 seconds'],['Claude keeps a task list (TaskCreate / TaskUpdate)','(task ring)','A ring beside the robot: “3/7”, with the current task in its tooltip'],['A permission is asked (PermissionRequest)','needs','Allow and Deny buttons in the bubble; the terminal asks too, whichever you answer first wins'],['A subagent starts (SubagentStart hook), uses tools, then stops','(small robot)','A smaller robot on a cable from its main robot; drag it anywhere and the cable follows'],['The session’s claude process ends','(pet leaves)','Shrinks and leaves within a second']];
+$('map').innerHTML=MAP.map(r=>`<tr><td data-l="Reported"><code>${esc(r[0])}</code></td><td data-l="State"><span class="chip" style="--c:${(ST[r[1]]||ST.idle)[1]}">${esc(ST[r[1]]?ST[r[1]][0]:r[1])}</span></td><td data-l="Pet">${esc(r[2])}</td></tr>`).join('');
+
+/* ---------- copy buttons ---------- */
+const copyText=async(t,btn,ok)=>{const o=btn.textContent;try{await navigator.clipboard.writeText(t);btn.textContent=ok||'Copied'}catch{btn.textContent='Copy blocked: select the text'}setTimeout(()=>btn.textContent=o,1800)};
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>copyText($(b.dataset.copy).textContent,b)));
+
+/* ---------- robots manager ---------- */
+const RLS='session-pets-robots',SNAMES={idle:'Ready',thinking:'Thinking',working:'Working',needs:'Needs you',done:'Done',stale:'Stuck'};
+let rcol=null,rSeeded=true,editingR=null,draft=null,gState='idle';
+const rStatus=(on,t)=>{$('rSave').classList.toggle('off',!on);$('rSaveText').textContent=t};
+function rLocalSave(){try{localStorage.setItem(RLS,JSON.stringify(roster))}catch{}}
+try{const l=JSON.parse(localStorage.getItem(RLS)||'null');if(Array.isArray(l)&&l.length)roster=l.map(Robots.clean)}catch{}
+$('rStates').innerHTML=Object.entries(SNAMES).map(([k,v])=>`<button type="button" data-st="${k}" aria-pressed="${k==='idle'}">${v}</button>`).join('');
+$('eStates').innerHTML=Object.entries(SNAMES).map(([k,v])=>`<button type="button" class="bt sm" data-es="${k}">${v}</button>`).join('');
+const SELECTS=[['eBody','body'],['eEyes','eyes'],['eMove','move'],['eArms','arms'],['eAcc','acc'],['eLids','lids'],['eMat','material'],['eMarks','marks']];
+const SLIDERS=[['eBw','oBw','bw'],['eBh','oBh','bh'],['eHs','oHs','hs'],['eEs','oEs','es'],['eAnt','oAnt','ant'],['eGloss','oGloss','gloss'],['eWear','oWear','wear']];
+const COLOURS=[['eC1','c1'],['eC2','c2'],['eC3','c3'],['eEye','eye']];
+const wearWord=Robots.wearWord;
+for(const [id,,k] of SLIDERS){const [mn,mx]=Robots.RANGES[k];Object.assign($(id),{min:mn,max:mx,step:1})}
+function showOutputs(){for(const [id,o,k] of SLIDERS)$(o).textContent=k==='wear'?wearWord(+$(id).value):k==='gloss'?($(id).value<30?'matte':$(id).value<70?'satin':'glossy'):$(id).value+'%'}
+for(const [id,key] of SELECTS)$(id).innerHTML=Object.entries(Robots.PARTS[key]).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+/* one tab per family of characters */
+const RFAM=[['all','All'],['stick','Stick figures'],['ball','Balls'],['toy','Toys'],['reef','Reef'],['monster','Monsters'],['car','Cars'],['robot','Robots'],['person','Teammates'],['image','Pictures']];
+const famOf=r=>r.kind==='stick'||r.kind==='ball'||Robots.SETS[r.kind]||r.kind==='person'||r.kind==='image'?r.kind:'robot';
+let rTab='all';try{rTab=localStorage.getItem('rTab')||'all'}catch(e){}
+
+function renderRobots(){
+ const card=r=>`<div class="rcard${r.enabled||r.kind==='person'?'':' off'}" data-rid="${esc(r.id)}"><div class="rstage rb ${gState}"><div class="rbh"></div></div><div class="rinfo"><h4><span>${esc(r.name)}</span><span class="sws">${(r.kind==='person'?[r.skin,r.hairc,r.fur2]:[r.c1,r.c2,r.eye]).map(c=>`<i style="background:${c}"></i>`).join('')}</span></h4><p>${esc(Robots.describe(r))}</p>
+ ${r.kind==='person'||r.kind==='image'?'<p class="pown">Teammate: owns the sessions you give them</p>':`<label class="check"><input type="checkbox" data-ra="pool"${r.enabled?' checked':''}> In the random pool</label>`}
+ <div class="btns">${r.archived?'<button class="bt sm" data-ra="restore">Restore</button>':`<button class="bt sm" data-ra="edit">Edit</button>${r.kind==='image'?'<button class="bt sm" data-ra="pack">Download for the desktop</button>':'<button class="bt sm" data-ra="dup">Duplicate</button>'}<button class="bt sm" data-ra="arch">Archive</button>`}<button class="bt sm" data-ra="del"${roster.length<2?' disabled':''}>Delete</button></div></div></div>`;
+ const all=roster.filter(r=>!r.archived),arch=roster.filter(r=>r.archived);
+ const fams=RFAM.filter(([k])=>k==='all'||all.some(r=>famOf(r)===k));if(!fams.some(([k])=>k===rTab))rTab='all';
+ $('rTabs').innerHTML=fams.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${k===rTab}">${t}<span>${k==='all'?all.length:all.filter(r=>famOf(r)===k).length}</span></button>`).join('');
+ const live=rTab==='all'?all:all.filter(r=>famOf(r)===rTab);
+ $('rgrid').innerHTML=live.map(card).join('');$('rArch').innerHTML=arch.map(card).join('');
+ $('rArchWrap').hidden=!arch.length;$('rArchSum').textContent=`Archived (${arch.length})`;
+ document.querySelectorAll('#rgrid .rcard,#rArch .rcard').forEach(c=>{const r=roster.find(x=>x.id===c.dataset.rid);if(r)Robots.paint(c.querySelector('.rbh'),r)});
+ rStatusNow();
+ render();
+}
+function rStatusNow(){const bots=roster.filter(r=>r.kind!=='person'&&r.kind!=='image'&&!r.archived),n=bots.filter(r=>r.enabled).length,ppl=roster.filter(r=>(r.kind==='person'||r.kind==='image')&&!r.archived).length;rStatus(!!rcol,`${n} of ${bots.length} characters in the pool${ppl?` · ${ppl} ${ppl===1?'teammate':'teammates'}`:''} · `+(rcol?(rSeeded?'saved with the page':'defaults, saved on your first change'):'saved in this browser only'))}
+async function rWriteAll(){for(const [i,r] of roster.entries())await rcol.doc(r.id).set({...r,order:i});rSeeded=true}
+async function rPut(r){
+ r=Robots.clean(r);const i=roster.findIndex(x=>x.id===r.id);
+ if(rcol){try{if(!rSeeded){if(i<0)roster.push(r);else roster[i]=r;await rWriteAll();return}await rcol.doc(r.id).set({...r,order:i<0?Date.now():i})}catch(e){rStatus(false,'Could not save: '+(e&&e.code||'error'))}}
+ else{if(i<0)roster.push(r);else roster[i]=r;rLocalSave();renderRobots()}
+}
+async function rDel(id){
+ if(roster.length<2)return;
+ if(rcol){try{if(!rSeeded){roster=roster.filter(x=>x.id!==id);await rWriteAll();return}await rcol.doc(id).delete()}catch(e){rStatus(false,'Could not delete: '+(e&&e.code||'error'))}}
+ else{roster=roster.filter(x=>x.id!==id);rLocalSave();renderRobots()}
+}
+const uid=name=>(String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'robot')+'-'+hex().slice(0,4);
+function openEditor(r,isNew){
+ editingR=isNew?null:r.id;
+ r=Robots.clean(r);draft={...r};
+ const kind=r.kind==='person'||r.kind==='image'?r.kind:r.kind==='stick'||r.kind==='ball'||Robots.SETS[r.kind]?'g':'robot';
+ $('eForm').hidden=kind!=='robot';$('pForm').hidden=kind!=='person';$('iForm').hidden=kind!=='image';$('gForm').hidden=kind!=='g';
+ if(kind==='person')fillPerson(r);else if(kind==='image')fillImage(r);else if(kind==='g')fillG(r);else fillEditor(r);
+ $('editor').hidden=false;Robots.paint($('ePrev'),draft);$('editor').scrollIntoView({behavior:'smooth',block:'nearest'});$({person:'pName',image:'iName',robot:'eName',g:'gName'}[kind]).focus({preventScroll:true});
+}
+/* stick figures and balls: one form built from the renderer's own option lists */
+const GK={stick:{opts:Robots.STICK,cols:[['ink','Lines'],['headc','Head (eyes on a filled head)'],['hc','Hat'],['xc','Scarf, tie, cape or bag']],rand:Robots.randomStick},
+ ball:{opts:Robots.BALL,cols:[['c1','Ball'],['c2','Pattern'],['hc','Hat'],['c3','Arms and feet'],['eye','Eyes']],rand:Robots.randomBall},
+ toy:{opts:Robots.TOY,cols:[['c1','Main colour'],['c2','Second colour'],['hc','Trim and hat']],rand:t=>Robots.randomToy(t,'toy')},
+ reef:{opts:Robots.REEF,cols:[['c1','Main colour'],['c2','Belly, spots or fin'],['hc','Spikes, crest and hat']],rand:t=>Robots.randomToy(t,'reef')},
+ monster:{opts:Robots.MONSTER,cols:[['c1','Fur or skin'],['c2','Horns or inner ears'],['hc','Antennae, horn and hat']],rand:t=>Robots.randomToy(t,'monster')},
+ car:{opts:Robots.CAR,cols:[['c1','Paint'],['c2','Stripe, roof or tipper'],['hc','Roof rack, light and hat']],rand:t=>Robots.randomToy(t,'car')}};
+const GLAB={hat:'On the head',face:'Face',head:'Head',extra:'Wears',build:'Build',line:'Lines',pattern:'Pattern',eyes:'Eyes',limbs:'Arms and feet',type:'Kind'};
+let gKind='stick';
+function fillG(r){
+ gKind=r.kind;const K=GK[gKind];$('gName').value=r.name;$('gOn').checked=r.enabled;
+ $('gSel').innerHTML=Object.entries(K.opts).map(([k,o])=>`<label>${GLAB[k]||k}<select data-g="${k}">${Object.entries(o).map(([v,t])=>`<option value="${v}"${r[k]===v?' selected':''}>${t}</option>`).join('')}</select></label>`).join('')+
+  (gKind==='ball'?`<label><span class="lt">Size<output id="oGbs">${r.bs}%</output></span><input type="range" data-g="bs" min="${Robots.G_RANGES.bs[0]}" max="${Robots.G_RANGES.bs[1]}" step="1" value="${r.bs}"></label>`:'');
+ $('gCol').innerHTML=K.cols.map(([k,t])=>`<label><input type="color" data-g="${k}" value="${r[k]}"> ${t}</label>`).join('');
+}
+function readG(){const o={...draft,kind:gKind,name:$('gName').value.trim()||({ball:'Ball',toy:'Toy',reef:'Reef',monster:'Monster',car:'Car'}[gKind]||'Stick'),enabled:$('gOn').checked};for(const el of $('gForm').querySelectorAll('[data-g]'))o[el.dataset.g]=el.type==='range'?+el.value:el.value;return Robots.clean(o)}
+$('gForm').addEventListener('input',()=>{draft=readG();const o=$('oGbs');if(o)o.textContent=draft.bs+'%';Robots.paint($('ePrev'),draft)});
+$('gForm').addEventListener('submit',e=>{e.preventDefault();const r=readG();if(!editingR)r.id=uid(r.name);$('editor').hidden=true;rPut(r)});
+$('gCancel').addEventListener('click',()=>{$('editor').hidden=true});
+$('gRand').addEventListener('click',()=>{const n=GK[gKind].rand(roster.map(x=>x.name));draft={...n,id:draft.id,name:$('gName').value.trim()||n.name};fillG(draft);Robots.paint($('ePrev'),draft)});
+$('sNew').addEventListener('click',()=>openEditor(Robots.randomStick(roster.map(x=>x.name)),true));
+$('bNew').addEventListener('click',()=>openEditor(Robots.randomBall(roster.map(x=>x.name)),true));
+$('tNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'toy'),true));
+$('fNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'reef'),true));
+$('mNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'monster'),true));
+$('cNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'car'),true));
+/* teammates: one animal per person */
+const PSELECTS=[['pSpecies','species'],['pSmile','smile'],['pBrows','brows'],['pGlasses','glasses'],['pAcc','acc']];
+const PCOLOURS=[['pSkin','skin'],['pHairc','hairc'],['pFur2','fur2'],['pEye','eye']];
+for(const [id,key] of PSELECTS)$(id).innerHTML=Object.entries(Robots.PERSON[key]).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+{const [mn,mx]=Robots.P_RANGES.hs;Object.assign($('pHs'),{min:mn,max:mx,step:1})}
+/* image characters: one uploaded picture per pose (assets), and a pack file for the desktop (downloads) */
+let assetsNs=null,downloadsNs=null;
+(async()=>{try{assetsNs=await window.claude?.use?.('assets')}catch{}$('iNew').hidden=!assetsNs})();
+(async()=>{try{downloadsNs=await window.claude?.use?.('downloads')}catch{}})();
+const SLOTS=Robots.IMG_SLOTS,EXT={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'},MIME={png:'image/png',jpg:'image/jpeg',webp:'image/webp',gif:'image/gif'};
+$('iSlots').innerHTML=Object.entries(SLOTS).map(([k,v])=>`<div class="islot"><div class="ithumb"><img alt="" data-thumb="${k}" hidden></div><b>${v}${k==='idle'?' (needed)':''}</b><input type="file" accept="image/png,image/webp,image/gif,image/jpeg" data-slot="${k}" aria-label="${v} picture"><button type="button" class="bt sm" data-clear="${k}">Remove</button></div>`).join('');
+const iNote=t=>{$('iNote').textContent=t};
+function iThumbs(){for(const k of Object.keys(SLOTS)){const im=$('iSlots').querySelector(`[data-thumb="${k}"]`),v=draft.imgs&&draft.imgs[k];im.hidden=!v;if(v)im.src='/_blob/'+v.id;$('iSlots').querySelector(`[data-clear="${k}"]`).disabled=!v}}
+function fillImage(r){$('iName').value=r.name;$('iSize').value=r.size;$('oISize').textContent=r.size+'%';iThumbs();iNote('')}
+function readImage(){return Robots.clean({...draft,kind:'image',name:$('iName').value.trim()||'Character',size:+$('iSize').value})}
+$('iForm').addEventListener('input',e=>{if(e.target.type==='file')return;draft=readImage();$('oISize').textContent=draft.size+'%';Robots.paint($('ePrev'),draft)});
+$('iSlots').addEventListener('change',async e=>{
+ const inp=e.target.closest('input[data-slot]');if(!inp||!inp.files[0])return;
+ const f=inp.files[0],slot=inp.dataset.slot;
+ if(!assetsNs){iNote('Uploading pictures needs the page open on claude.ai or in the local hub (npm run hub).');inp.value='';return}
+ if(!EXT[f.type]){iNote('Use a PNG, WebP, GIF or JPEG picture.');inp.value='';return}
+ if(f.size>20*1024*1024){iNote('That picture is over 20 MB.');inp.value='';return}
+ iNote(`Uploading ${SLOTS[slot]}…`);inp.disabled=true;
+ try{
+  const a=await assetsNs.upload(f);
+  draft=readImage();draft=Robots.clean({...draft,imgs:{...draft.imgs,[slot]:{id:a.id,ext:EXT[a.contentType]||EXT[f.type]}}});
+  iThumbs();Robots.paint($('ePrev'),draft);$('eStage').className='rstage rb '+(slot==='sleep'?'idle sleep':slot);
+  iNote(`${SLOTS[slot]} added. Save the character to keep it.`);
+ }catch(err){iNote('Could not upload that picture'+(err&&err.code?` (${err.code})`:'')+'.')}
+ finally{inp.disabled=false;inp.value=''}
+});
+$('iSlots').addEventListener('click',e=>{const b=e.target.closest('[data-clear]');if(!b)return;const imgs={...draft.imgs};delete imgs[b.dataset.clear];draft=Robots.clean({...readImage(),imgs});iThumbs();Robots.paint($('ePrev'),draft)});
+$('iForm').addEventListener('submit',e=>{e.preventDefault();const r=readImage();if(!r.imgs.idle){iNote('Add the Ready picture first.');return}if(!editingR)r.id=uid(r.name);const{base,...keep}=r;$('editor').hidden=true;rPut(keep)});
+$('iCancel').addEventListener('click',()=>{$('editor').hidden=true});
+$('iNew').addEventListener('click',()=>openEditor({kind:'image',name:'Character'},true));
+async function packFor(r){
+ const images={};
+ for(const v of Object.values(r.imgs)){
+  const b=await(await fetch('/_blob/'+v.id)).blob();
+  images[v.id]=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(new Blob([b],{type:MIME[v.ext]}))});
+ }
+ const{base,order,...spec}=r;
+ return JSON.stringify({type:'session-pets-character',spec,images});
+}
+async function savePack(r,btn){
+ const o=btn.textContent;
+ if(!downloadsNs){btn.textContent='Downloads not available here';setTimeout(()=>btn.textContent=o,2500);return}
+ if(!r.imgs||!r.imgs.idle){btn.textContent='Add the Ready picture first';setTimeout(()=>btn.textContent=o,2500);return}
+ btn.textContent='Preparing…';btn.disabled=true;
+ try{await downloadsNs.save({filename:`session-pets-${r.id}.json`,data:await packFor(r)});btn.textContent='Saved to Downloads'}
+ catch(e){btn.textContent=e&&e.code?`Not saved (${e.code})`:'Not saved'}
+ finally{btn.disabled=false;setTimeout(()=>btn.textContent=o,3000)}
+}
+$('iPack').addEventListener('click',e=>{if(!editingR){iNote('Save the character first; then download it here or from its card.');return}savePack({...readImage(),id:editingR},e.currentTarget)});
+
+/* make the drawn look from a photo: Claude reads it and picks the parts; the photo is not kept */
+let sampler=null;
+(async()=>{try{const sm=await window.claude?.use?.('sample');if(sm&&(await sm.limits()).images){sampler=sm;$('pAi').hidden=false}}catch{}})();
+async function shrinkPhoto(f){
+ const bmp=await createImageBitmap(f),k=Math.min(1,768/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+ return new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+$('pFile').addEventListener('change',async()=>{
+ const f=$('pFile').files[0];if(!f||!sampler)return;
+ const note=$('pAiNote'),P=Robots.PERSON,opts=k=>Object.keys(P[k]).map(x=>'"'+x+'"').join(', ');
+ note.textContent='Claude is looking at the photo…';$('pFile').disabled=true;
+ try{
+  const img=await shrinkPhoto(f);
+  const ask=`You turn a person into a friendly cartoon animal for a desktop pet. Look at the person in this photo and pick the creature that suits their look and manner best, preferably a sea creature (dolphin, fish, shark, whale, octopus, turtle, crab). Answer with one JSON object only, with exactly these keys:
+"species": one of ${opts('species')}
+"glasses": one of ${opts('glasses')} (what the person wears)
+"acc": one of ${opts('acc')} (what the person wears on their head)
+"smile": one of ${opts('smile')}
+"brows": one of ${opts('brows')}
+"why": a few words on why this animal suits them.
+With several people, use the one nearest the centre.`;
+  const got=await sampler.json(ask,{images:[img],modelTier:'default'});
+  const pick={};
+  if(got&&typeof got==='object')for(const k of ['species','glasses','acc','smile','brows'])if(typeof got[k]==='string')pick[k]=got[k];
+  const an=Robots.ANIMALS[pick.species];if(an)Object.assign(pick,{skin:an.skin,hairc:an.hairc,fur2:an.fur2,eye:an.eye});
+  const fromFile=f.name.replace(/\.[^.]+$/,'').slice(0,40);
+  const name=$('pName').value.trim();
+  draft=Robots.clean({...draft,...pick,kind:'person',name:!name||name==='Teammate'?fromFile:name});
+  fillPerson(draft);Robots.paint($('ePrev'),draft);
+  note.textContent=`Done: ${an?an.name:'An animal'}${got&&typeof got.why==='string'?' ('+got.why.slice(0,80)+')':''}. The photo was not saved. Adjust anything below, then save.`;
+ }catch(e){
+  if(e&&e.code==='not_granted'){$('pAi').hidden=true;sampler=null}
+  note.textContent=e&&e.code==='rate_limited'?'Claude is busy right now. Try again in a minute.':'Claude could not read that photo. Try another one, or set the look by hand.';
+ }finally{$('pFile').disabled=false;$('pFile').value=''}
+});
+function fillPerson(r){$('pName').value=r.name;for(const [id,k] of PSELECTS)$(id).value=r[k];for(const [id,k] of PCOLOURS)$(id).value=r[k];$('pHs').value=r.hs;$('oPHs').textContent=r.hs+'%'}
+function readPerson(){const o={...draft,kind:'person',name:$('pName').value.trim()||'Teammate',hs:+$('pHs').value};for(const [id,k] of PSELECTS)o[k]=$(id).value;for(const [id,k] of PCOLOURS)o[k]=$(id).value;return Robots.clean(o)}
+{const A=Robots.ANIMALS,grp=(lab,sea)=>`<optgroup label="${lab}">`+Object.keys(A).filter(k=>!!A[k].sea===sea).map(k=>`<option value="${k}">${A[k].name}</option>`).join('')+'</optgroup>';$('pSpecies').innerHTML=grp('In the sea',true)+grp('On land',false)}
+$('pSpecies').addEventListener('change',()=>{const a=Robots.ANIMALS[$('pSpecies').value];if(a)for(const [id,k] of PCOLOURS)if(a[k])$(id).value=a[k]});
+$('pForm').addEventListener('input',()=>{draft=readPerson();$('oPHs').textContent=draft.hs+'%';Robots.paint($('ePrev'),draft)});
+$('pForm').addEventListener('submit',e=>{e.preventDefault();const r=readPerson();if(!editingR)r.id=uid(r.name);$('editor').hidden=true;rPut(r)});
+$('pCancel').addEventListener('click',()=>{$('editor').hidden=true});
+$('pNew').addEventListener('click',()=>{const ks=Object.keys(Robots.ANIMALS).filter(k=>Robots.ANIMALS[k].sea),sp=ks[Math.floor(Math.random()*ks.length)],a=Robots.ANIMALS[sp];openEditor({kind:'person',name:'Teammate',species:sp,skin:a.skin,hairc:a.hairc,fur2:a.fur2,eye:a.eye},true)});
+function fillEditor(r){
+ $('eName').value=r.name;for(const [id,k] of SELECTS)$(id).value=r[k];for(const [id,,k] of SLIDERS)$(id).value=r[k];for(const [id,k] of COLOURS)$(id).value=r[k];
+ $('eStencil').value=r.stencil||'';$('eRivets').checked=r.rivets;$('eOn').checked=r.enabled;showOutputs();
+}
+function readEditor(){
+ const o={...draft,name:$('eName').value.trim()||'Robot',stencil:$('eStencil').value,rivets:$('eRivets').checked,enabled:$('eOn').checked};
+ for(const [id,k] of SELECTS)o[k]=$(id).value;for(const [id,,k] of SLIDERS)o[k]=+$(id).value;for(const [id,k] of COLOURS)o[k]=$(id).value;
+ return Robots.clean(o);
+}
+$('eForm').addEventListener('input',()=>{draft=readEditor();showOutputs();Robots.paint($('ePrev'),draft)});
+$('eShapeReset').addEventListener('click',()=>{for(const [id,,k] of SLIDERS)if(!['gloss','wear'].includes(k))$(id).value=Robots.RANGES[k][2];draft=readEditor();showOutputs();Robots.paint($('ePrev'),draft)});
+$('eShuffle').addEventListener('click',()=>{const x=Robots.random();for(const [id,k] of COLOURS)$(id).value=x[k];draft=readEditor();Robots.paint($('ePrev'),draft)});
+$('eBgs').addEventListener('click',e=>{const b=e.target.closest('[data-bg]');if(!b)return;const st=$('eStage');st.classList.remove('light','dark','term');if(b.dataset.bg)st.classList.add(b.dataset.bg);$('eBgs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+$('eForm').addEventListener('submit',e=>{e.preventDefault();const r=readEditor();if(!editingR)r.id=uid(r.name);$('editor').hidden=true;rPut(r)});
+$('eCancel').addEventListener('click',()=>{$('editor').hidden=true});
+$('eRand').addEventListener('click',()=>{const x=Robots.random();fillEditor({...x,name:$('eName').value||x.name,enabled:$('eOn').checked});draft=readEditor();Robots.paint($('ePrev'),draft)});
+$('eStates').addEventListener('click',e=>{const b=e.target.closest('[data-es]');if(!b)return;const st=$('eStage');st.className='rstage rb '+b.dataset.es});
+$('rStates').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;gState=b.dataset.st;$('rStates').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('rgrid').querySelectorAll('.rstage').forEach(x=>x.className='rstage rb '+gState)});
+const onCard=e=>{
+ const b=e.target.closest('[data-ra]');if(!b)return;const r=roster.find(x=>x.id===b.closest('.rcard').dataset.rid);if(!r)return;
+ const a=b.dataset.ra;
+ if(a==='pool'){rPut({...r,enabled:b.checked})}
+ else if(a==='edit')openEditor(r,false);
+ else if(a==='pack')savePack(r,b);
+ else if(a==='arch'||a==='restore')rPut({...r,archived:a==='arch'});
+ else if(a==='dup'){const n={...r,name:r.name+' II'};openEditor(n,true)}
+ else if(a==='del'){if(b.dataset.sure)rDel(r.id);else{b.dataset.sure='1';b.textContent='Sure? Delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Delete'}},3000)}}
+};
+$('rgrid').addEventListener('click',onCard);
+$('rTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;rTab=b.dataset.tab;try{localStorage.setItem('rTab',rTab)}catch(x){}renderRobots()});$('rArch').addEventListener('click',onCard);
+$('rNew').addEventListener('click',()=>openEditor(Robots.random(roster.map(r=>r.name)),true));
+$('rCopy').addEventListener('click',e=>copyText(JSON.stringify(roster.map(r=>{const {order,...spec}=r;return spec}),null,2),e.currentTarget,'Copied: save as ~/.claude/pets/characters.json'));
+renderRobots();
+(async()=>{
+ let dbr=null;try{dbr=await window.claude?.use?.('db')}catch{}
+ if(!dbr){rStatusNow();return}
+ rcol=dbr.collection('characters');
+ const wait=setTimeout(()=>rStatus(false,'The saved roster can’t be reached yet; showing this browser’s copy'),10000);
+ rcol.onSnapshot(snap=>{
+  if(!snap.metadata.fromCache)clearTimeout(wait);
+  const list=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.order??0)-(b.order??0)).map(Robots.clean);
+  if(list.length){roster=list;rSeeded=true}else if(!snap.metadata.fromCache){roster=Robots.DEFAULTS.map(Robots.clean);rSeeded=false}
+  renderRobots();
+ },err=>{clearTimeout(wait);rcol=null;rStatus(false,'Roster offline ('+(err&&err.code||'error')+'); changes stay in this browser')});
+})();
+
+/* ---------- your days (db collection `days`, one document per date, synced by Claude) ---------- */
+(async()=>{
+ let dbd=null;try{dbd=await window.claude?.use?.('db')}catch{}
+ if(!dbd)return;
+ const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ let days=[];
+ const show=()=>{const d=days.find(x=>x.date===$('dayPick').value);if(d)DayReport.render($('dayOut'),d)};
+ $('dayPick').addEventListener('change',show);
+ dbd.collection('days').onSnapshot(snap=>{
+  days=snap.docs.map(d=>d.data()).filter(d=>d&&/^\d{4}-\d\d-\d\d$/.test(d.date)&&Array.isArray(d.sessions)).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!days.length)return;
+  $('dayLab').hidden=false;
+  const keep=$('dayPick').value;
+  $('dayPick').innerHTML=days.map(d=>`<option value="${d.date}">${esc(fmt(d.date))}</option>`).join('');
+  if(days.some(d=>d.date===keep))$('dayPick').value=keep;
+  show();
+ },()=>{});
+})();
+
+/* ---------- board ---------- */
+const COLS=[['open','Open'],['doing','In progress'],['done','Done']];
+const PRI={high:0,normal:1,low:2};
+const LS='session-pets-board';
+let items=[],filter='all',kind='issue',db=null,col=null,lastDeleted=null,editing=null;
+const setSave=(on,text)=>{$('saveState').classList.toggle('off',!on);$('saveText').textContent=text};
+function localLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return[]}}
+function localSave(){try{localStorage.setItem(LS,JSON.stringify(items))}catch{}}
+function renderBoard(){
+ const shown=items.filter(i=>filter==='all'||i.kind===filter);
+ $('cols').innerHTML=COLS.map(([st,label])=>{
+  const list=shown.filter(i=>i.status===st).sort((a,b)=>(PRI[a.pri]-PRI[b.pri])||(b.at-a.at));
+  return `<div class="col" data-col="${st}"><h3>${label}<span>${list.length}</span></h3>${list.map(card).join('')||'<p class="empty">Nothing here.</p>'}</div>`;
+ }).join('');
+}
+function card(i){
+ const ci=COLS.findIndex(c=>c[0]===i.status);
+ if(editing===i.id)return `<div class="item" data-id="${esc(i.id)}"><div class="edit">
+  <input type="text" data-f="title" value="${esc(i.title)}" maxlength="140" aria-label="Title">
+  <textarea data-f="note" rows="3" maxlength="2000" aria-label="Details">${esc(i.note)}</textarea>
+  <div class="btns"><select data-f="pri" aria-label="Priority">${['high','normal','low'].map(p=>`<option value="${p}"${p===i.pri?' selected':''}>${p[0].toUpperCase()+p.slice(1)}</option>`).join('')}</select>
+  <select data-f="kind" aria-label="Kind"><option value="issue"${i.kind==='issue'?' selected':''}>Issue</option><option value="enhancement"${i.kind==='enhancement'?' selected':''}>Enhancement</option></select>
+  <button class="bt sm pri" data-a="save">Save</button><button class="bt sm" data-a="cancel">Cancel</button></div></div></div>`;
+ return `<div class="item" data-id="${esc(i.id)}"><div class="meta"><span class="kind ${i.kind==='issue'?'issue':'enhancement'}">${i.kind==='issue'?'Issue':'Enhancement'}</span><span class="pri ${i.pri==='high'?'high':''}">${i.pri==='high'?'High':i.pri==='low'?'Low':'Normal'}</span></div>
+ <h4>${esc(i.title)}</h4>${i.note?`<p>${esc(i.note)}</p>`:''}
+ <div class="btns">${ci>0?`<button class="bt sm" data-a="left" aria-label="Move to ${COLS[ci-1][1]}">← ${COLS[ci-1][1]}</button>`:''}${ci<2?`<button class="bt sm" data-a="right" aria-label="Move to ${COLS[ci+1][1]}">${COLS[ci+1][1]} →</button>`:''}<button class="bt sm" data-a="edit">Edit</button><button class="bt sm" data-a="del">Delete</button></div></div>`;
+}
+async function put(i){
+ if(col){try{await col.doc(i.id).set(i)}catch(e){setSave(false,'Could not save: '+(e&&e.code||'error'))}}
+ else{const k=items.findIndex(x=>x.id===i.id);k<0?items.push(i):items[k]=i;localSave();renderBoard()}
+}
+async function remove(i){
+ lastDeleted=i;
+ if(col){try{await col.doc(i.id).delete()}catch(e){setSave(false,'Could not delete: '+(e&&e.code||'error'))}}
+ else{items=items.filter(x=>x.id!==i.id);localSave();renderBoard()}
+ showUndo();
+}
+function showUndo(){
+ const s=$('saveText');s.textContent=`Deleted “${lastDeleted.title}”. `;
+ const b=document.createElement('button');b.type='button';b.textContent='Undo';b.addEventListener('click',()=>{const i=lastDeleted;lastDeleted=null;if(i)put(i);status()});s.appendChild(b);
+ setTimeout(()=>{if(lastDeleted){lastDeleted=null;status()}},9000);
+}
+function status(){col?setSave(true,'Saved with the page · Claude can read this board'):setSave(false,'Saved in this browser only')}
+$('cols').addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();
+ const el=b.closest('.item'),i=items.find(x=>x.id===el.dataset.id);if(!i)return;
+ const a=b.dataset.a,ci=COLS.findIndex(c=>c[0]===i.status);
+ if(a==='left'||a==='right'){put({...i,status:COLS[ci+(a==='left'?-1:1)][0],at:Date.now()})}
+ else if(a==='edit'){editing=i.id;renderBoard();el.parentElement&&document.querySelector(`.item[data-id="${CSS.escape(i.id)}"] input`)?.focus()}
+ else if(a==='cancel'){editing=null;renderBoard()}
+ else if(a==='save'){const f=n=>el.querySelector(`[data-f="${n}"]`).value;const title=f('title').trim();if(!title)return;editing=null;put({...i,title,note:f('note').trim(),pri:f('pri'),kind:f('kind'),at:Date.now()});if(!col)renderBoard()}
+ else if(a==='del'){if(b.dataset.sure){remove(i)}else{b.dataset.sure='1';b.textContent='Sure? Delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Delete'}},3000)}}
+});
+document.querySelectorAll('#addForm [data-k]').forEach(b=>b.addEventListener('click',()=>{kind=b.dataset.k;document.querySelectorAll('#addForm [data-k]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
+document.querySelectorAll('[data-f="all"],[data-f="issue"],[data-f="enhancement"]').forEach(b=>{if(b.closest('.filters'))b.addEventListener('click',()=>{filter=b.dataset.f;document.querySelectorAll('.filters [data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderBoard()})});
+$('addForm').addEventListener('submit',e=>{
+ e.preventDefault();const title=$('fTitle').value.trim();if(!title)return;
+ put({id:'i-'+Date.now().toString(36)+'-'+hex(),kind,title,note:$('fNote').value.trim(),pri:$('fPri').value,status:'open',at:Date.now(),created:Date.now()});
+ $('fTitle').value='';$('fNote').value='';$('fPri').value='normal';$('fTitle').focus();
+});
+$('copyBoard').addEventListener('click',e=>{
+ const open=items.filter(i=>i.status!=='done').sort((a,b)=>(a.status===b.status?0:a.status==='doing'?-1:1)||(PRI[a.pri]-PRI[b.pri]));
+ const t='Session pets board, open items:\n'+(open.map(i=>`- [${i.kind==='issue'?'Issue':'Enhancement'} · ${i.pri}${i.status==='doing'?' · in progress':''}] ${i.title}${i.note?'\n  '+i.note.replace(/\n/g,'\n  '):''}`).join('\n')||'(none)');
+ copyText(t,e.currentTarget,'Copied. Paste it into Claude Code.');
+});
+items=localLoad();renderBoard();
+(async()=>{
+ const wait=setTimeout(()=>setSave(false,'The saved board can’t be reached yet; showing this browser’s copy'),10000);
+ try{db=await window.claude?.use?.('db')}catch{db=null}
+ if(!db){clearTimeout(wait);status();return}
+ col=db.collection('backlog');
+ col.onSnapshot(snap=>{
+  if(!snap.metadata.fromCache)clearTimeout(wait);
+  items=snap.docs.map(d=>({id:d.id,...d.data()})).filter(i=>i&&typeof i.title==='string'&&COLS.some(c=>c[0]===i.status));
+  renderBoard();if(!lastDeleted)status();
+ },err=>{clearTimeout(wait);col=null;setSave(false,'Board offline ('+(err&&err.code||'error')+'); changes stay in this browser')});
+})();
+}
+</script>
+
+</body>
+</html>

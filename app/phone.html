@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Session pets: phone alerts</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <h1>Ping my phone when I'm away</h1>
+  <p>When you have not touched the keyboard or mouse for a while and a session is waiting for you, the pets send one
+     short message ("Factory Videos needs you") to an <b>ntfy</b> topic. Install the ntfy app on your phone and subscribe
+     to the same topic. Pick a long, hard-to-guess topic name: anyone who knows it can read the messages.</p>
+  <form id="f" autocomplete="off">
+    <label>ntfy topic address (empty = off)
+      <input type="url" id="url" placeholder="https://ntfy.sh/my-long-secret-topic-name" spellcheck="false">
+    </label>
+    <label>Away for at least
+      <select id="after"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
+    </label>
+    <div class="row">
+      <button type="submit" class="pri">Save</button>
+      <button type="button" id="test">Send a test</button>
+    </div>
+    <p class="note" id="note" role="status"></p>
+  </form>
+</main>
+<script src="phone.js"></script>
+</body>
+</html>

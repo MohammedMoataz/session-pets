@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Session pets: answer</title>
+<link rel="stylesheet" href="panel.css">
+<style>
+  main { padding: 16px 20px 18px; }
+  #who { font-size: 13px; color: var(--mut); margin: 0 0 2px; }
+  #what { font-size: 18px; margin: 0; }
+  #opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+  .keys { font-size: 12px; color: var(--mut); margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <p id="who"></p>
+  <h1 id="what"></h1>
+  <pre id="full" hidden></pre>
+  <div id="opts" hidden></div>
+  <div class="row" id="btns">
+    <button type="button" class="ok" id="allow">Allow</button>
+    <button type="button" id="deny">Deny</button>
+    <button type="button" id="later">Leave it for the terminal</button>
+  </div>
+  <p class="keys" id="keys"></p>
+</main>
+<script src="askwin.js"></script>
+</body>
+</html>

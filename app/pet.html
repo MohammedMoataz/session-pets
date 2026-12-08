@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file:; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Session pet</title>
+<link rel="stylesheet" href="pet.css">
+</head>
+<body>
+<div id="pet" class="pet rb idle enter">
+  <div class="bub" id="bub">
+    <div class="line"><span class="dot"></span><span id="txt">Ready</span></div>
+    <div class="sub" id="sub" hidden></div>
+    <div class="qbox" id="qbox" hidden><div class="qtxt" id="qtxt"></div><div class="qopts" id="qopts"></div></div>
+    <div class="ask" id="ask" hidden><button type="button" id="allow">Allow</button><button type="button" id="deny">Deny</button><span id="askMore"></span></div>
+  </div>
+  <div id="char"></div>
+  <div class="tag" id="tag">claude</div>
+</div>
+<div id="more" hidden></div>
+<div id="fuel" class="fuel" hidden><i id="fuelLvl"></i></div>
+<button type="button" id="files" class="badge files" hidden></button>
+<div id="batt" class="badge batt" hidden></div>
+<div id="todo" class="todo" hidden><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring" cx="18" cy="18" r="15"/><circle class="arc" id="todoArc" cx="18" cy="18" r="15" stroke-dasharray="0 94.2" transform="rotate(-90 18 18)"/></svg><span id="todoTxt"></span></div>
+<script src="robots.js"></script>
+<script src="drag.js"></script>
+<script src="pet.js"></script>
+</body>
+</html>
