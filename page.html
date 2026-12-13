@@ -226,7 +226,7 @@ td:first-child{white-space:nowrap}
 <header class="band wrap top">
   <div>
     <h1>Session pets on your desktop</h1>
-    <p class="lede">Built and running since 7 December. Every Claude Code session gets a little character of its own (a stick figure, ball, toy, sea creature, monster or car), picked at random from your roster, that shows what the session is doing. Design the roster here, try it in the simulator, and log issues and ideas on the board; Claude reads both directly.</p>
+    <p class="lede">Built and running since 7 December. Every Claude Code session gets a little character of its own (a stick figure, ball, toy, sea creature, monster, car or critter), picked at random from your roster, that shows what the session is doing. Design the roster here, try it in the simulator, and log issues and ideas on the board; Claude reads both directly.</p>
   </div>
   <div class="facts" aria-label="Current state">
     <span class="fact"><span class="dot"></span>Running, starts at login</span><span class="fact">8 hooks installed</span><span class="fact">GNOME on X11</span>
@@ -274,9 +274,9 @@ td:first-child{white-space:nowrap}
   <div class="bhead">
     <div>
       <h2>Your characters</h2>
-      <p>Stick figures, balls, toys, reef creatures, monsters and cars, one tab each. Each new session gets a random one from the pool and keeps it until the session ends. Change their hats, faces, patterns and colours, add new ones, or take some out of the pool. <span class="cloudonly">Then tell Claude “sync my robots” and the pets on your desktop change right away.</span><span class="localonly">Your changes go straight to the pets on your desktop.</span></p>
+      <p>Stick figures, balls, toys, reef creatures, monsters, cars and critters, one tab each. Each new session gets a random one from the pool and keeps it until the session ends. Change their hats, faces, patterns and colours, add new ones, or take some out of the pool. <span class="cloudonly">Then tell Claude “sync my robots” and the pets on your desktop change right away.</span><span class="localonly">Your changes go straight to the pets on your desktop.</span></p>
     </div>
-    <div class="btns"><button class="bt" id="rCopy">Copy roster as JSON</button><button class="bt" id="pNew" hidden>New teammate</button><button class="bt pri" id="sNew">New stick figure</button><button class="bt pri" id="bNew">New ball</button><button class="bt pri" id="tNew">New toy</button><button class="bt pri" id="fNew">New reef creature</button><button class="bt pri" id="mNew">New monster</button><button class="bt pri" id="cNew">New car</button><button class="bt" id="iNew" hidden>New image character</button><button class="bt pri" id="rNew" hidden>New random robot</button></div>
+    <div class="btns"><button class="bt" id="rCopy">Copy roster as JSON</button><button class="bt" id="pNew" hidden>New teammate</button><button class="bt pri" id="sNew">New stick figure</button><button class="bt pri" id="bNew">New ball</button><button class="bt pri" id="tNew">New toy</button><button class="bt pri" id="fNew">New reef creature</button><button class="bt pri" id="mNew">New monster</button><button class="bt pri" id="cNew">New car</button><button class="bt pri" id="kNew">New critter</button><button class="bt" id="iNew" hidden>New image character</button><button class="bt pri" id="rNew" hidden>New random robot</button></div>
   </div>
   <div class="editor" id="editor" hidden>
     <div>
@@ -557,6 +557,7 @@ td:first-child{white-space:nowrap}
       <div><b>Stick figures and balls</b>The built-in set: 13 stick figures (hats, hair, glasses, shades, scarves, ties, capes, builds) and 7 balls (football, basketball, tennis, beach, swirl, spots). They type, wave, think and cheer like the others; the balls bounce. All earlier robots and teammates were removed (a copy is kept in session-pets/archive)</div>
       <div><b>Toys</b>8 original toy-box characters: a teddy bear, tin soldier, rubber duck, jack-in-the-box, wind-up robot, rag doll, spinning top and letter block. The wind-up key turns, the top wobbles while it works and the jack springs up when it needs you</div>
       <div><b>Reef, Monsters and Cars</b>Nine original characters in three tabs: a pufferfish, a seahorse and an octopus that float; a shaggy horned monster, a three-eyed blob and a tiny big-eared one; and a roadster, a camper van and a dump truck seen from the front, with headlight eyes, that rev while they work. All new designs, not film characters</div>
+      <div><b>Critters</b>Original animals in their own tab: Mossy, a calm three-toed sloth with dark eye patches and long claws that sways slowly while it waits, and Bristle, a chubby wild boar with small tusks and a curly tail. Made in place of film and anime characters, which are not drawn.</div>
       <div><b>Image characters</b>A character made of pictures, one per pose, from any drawing, 3D or AI image tool (see Character tools). “Download for the desktop” saves a pack the pets app adds by itself</div>
       <div><b>Archive</b>Robots and teammates can be archived and restored; with every robot archived, sessions get teammates</div>
       <div><b>Hauler and Drift</b>Two new original robots: a rusty hopper-bin hauler with a scanner slot on treads, and a floating teardrop with a porthole eye and fins. Their parts are new choices in the editor</div>
@@ -867,7 +868,7 @@ for(const [id,,k] of SLIDERS){const [mn,mx]=Robots.RANGES[k];Object.assign($(id)
 function showOutputs(){for(const [id,o,k] of SLIDERS)$(o).textContent=k==='wear'?wearWord(+$(id).value):k==='gloss'?($(id).value<30?'matte':$(id).value<70?'satin':'glossy'):$(id).value+'%'}
 for(const [id,key] of SELECTS)$(id).innerHTML=Object.entries(Robots.PARTS[key]).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 /* one tab per family of characters */
-const RFAM=[['all','All'],['stick','Stick figures'],['ball','Balls'],['toy','Toys'],['reef','Reef'],['monster','Monsters'],['car','Cars'],['robot','Robots'],['person','Teammates'],['image','Pictures']];
+const RFAM=[['all','All'],['stick','Stick figures'],['ball','Balls'],['toy','Toys'],['reef','Reef'],['monster','Monsters'],['car','Cars'],['critter','Critters'],['robot','Robots'],['person','Teammates'],['image','Pictures']];
 const famOf=r=>r.kind==='stick'||r.kind==='ball'||Robots.SETS[r.kind]||r.kind==='person'||r.kind==='image'?r.kind:'robot';
 let rTab='all';try{rTab=localStorage.getItem('rTab')||'all'}catch(e){}
 
@@ -911,6 +912,7 @@ const GK={stick:{opts:Robots.STICK,cols:[['ink','Lines'],['headc','Head (eyes on
  ball:{opts:Robots.BALL,cols:[['c1','Ball'],['c2','Pattern'],['hc','Hat'],['c3','Arms and feet'],['eye','Eyes']],rand:Robots.randomBall},
  toy:{opts:Robots.TOY,cols:[['c1','Main colour'],['c2','Second colour'],['hc','Trim and hat']],rand:t=>Robots.randomToy(t,'toy')},
  reef:{opts:Robots.REEF,cols:[['c1','Main colour'],['c2','Belly, spots or fin'],['hc','Spikes, crest and hat']],rand:t=>Robots.randomToy(t,'reef')},
+ critter:{opts:Robots.CRITTER,cols:[['c1','Fur'],['c2','Face, belly or snout'],['hc','Hat']],rand:t=>Robots.randomToy(t,'critter')},
  monster:{opts:Robots.MONSTER,cols:[['c1','Fur or skin'],['c2','Horns or inner ears'],['hc','Antennae, horn and hat']],rand:t=>Robots.randomToy(t,'monster')},
  car:{opts:Robots.CAR,cols:[['c1','Paint'],['c2','Stripe, roof or tipper'],['hc','Roof rack, light and hat']],rand:t=>Robots.randomToy(t,'car')}};
 const GLAB={hat:'On the head',face:'Face',head:'Head',extra:'Wears',build:'Build',line:'Lines',pattern:'Pattern',eyes:'Eyes',limbs:'Arms and feet',type:'Kind'};
@@ -921,7 +923,7 @@ function fillG(r){
   (gKind==='ball'?`<label><span class="lt">Size<output id="oGbs">${r.bs}%</output></span><input type="range" data-g="bs" min="${Robots.G_RANGES.bs[0]}" max="${Robots.G_RANGES.bs[1]}" step="1" value="${r.bs}"></label>`:'');
  $('gCol').innerHTML=K.cols.map(([k,t])=>`<label><input type="color" data-g="${k}" value="${r[k]}"> ${t}</label>`).join('');
 }
-function readG(){const o={...draft,kind:gKind,name:$('gName').value.trim()||({ball:'Ball',toy:'Toy',reef:'Reef',monster:'Monster',car:'Car'}[gKind]||'Stick'),enabled:$('gOn').checked};for(const el of $('gForm').querySelectorAll('[data-g]'))o[el.dataset.g]=el.type==='range'?+el.value:el.value;return Robots.clean(o)}
+function readG(){const o={...draft,kind:gKind,name:$('gName').value.trim()||({ball:'Ball',toy:'Toy',reef:'Reef',monster:'Monster',car:'Car',critter:'Critter'}[gKind]||'Stick'),enabled:$('gOn').checked};for(const el of $('gForm').querySelectorAll('[data-g]'))o[el.dataset.g]=el.type==='range'?+el.value:el.value;return Robots.clean(o)}
 $('gForm').addEventListener('input',()=>{draft=readG();const o=$('oGbs');if(o)o.textContent=draft.bs+'%';Robots.paint($('ePrev'),draft)});
 $('gForm').addEventListener('submit',e=>{e.preventDefault();const r=readG();if(!editingR)r.id=uid(r.name);$('editor').hidden=true;rPut(r)});
 $('gCancel').addEventListener('click',()=>{$('editor').hidden=true});
@@ -931,6 +933,7 @@ $('bNew').addEventListener('click',()=>openEditor(Robots.randomBall(roster.map(x
 $('tNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'toy'),true));
 $('fNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'reef'),true));
 $('mNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'monster'),true));
+$('kNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'critter'),true));
 $('cNew').addEventListener('click',()=>openEditor(Robots.randomToy(roster.map(x=>x.name),'car'),true));
 /* teammates: one animal per person */
 const PSELECTS=[['pSpecies','species'],['pSmile','smile'],['pBrows','brows'],['pGlasses','glasses'],['pAcc','acc']];

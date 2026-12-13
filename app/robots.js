@@ -29,7 +29,7 @@
     c3: ["#2f2a33", "#3b3f45", "#4a3b2c", "#23303a"],
     eye: ["#7fe7ff", "#9bff9b", "#ffd35a", "#ff8fb1", "#b9a6ff", "#ffffff"],
   };
-  // the built-in set: stick figures, balls, toys, reef creatures, monsters and cars (robots and teammates can still be made, but none come built in)
+  // the built-in set: stick figures, balls, toys, reef creatures, monsters, cars and critters (robots and teammates can still be made, but none come built in)
   const DEFAULTS = [
     { kind: "stick", id: "scribble", name: "Scribble", ink: "#1d1a20", headc: "#ffffff", face: "dots", enabled: true },
     { kind: "stick", id: "dash", name: "Dash", ink: "#e95420", headc: "#fff4ec", hat: "cap", hc: "#2f5fd0", extra: "scarf", xc: "#f6c344", face: "big", enabled: true },
@@ -68,6 +68,8 @@
     { kind: "car", id: "zippy", name: "Zippy", type: "roadster", eyes: "big", enabled: true },
     { kind: "car", id: "bumble", name: "Bumble", type: "van", eyes: "big", enabled: true },
     { kind: "car", id: "boulder", name: "Boulder", type: "dumper", eyes: "big", enabled: true },
+    { kind: "critter", id: "mossy", name: "Mossy", type: "sloth", eyes: "dots", enabled: true },
+    { kind: "critter", id: "bristle", name: "Bristle", type: "boar", eyes: "big", enabled: true },
   ];
   const NAMES = ["Rivet", "Gizmo", "Tinker", "Widget", "Cog", "Ratchet", "Pixel", "Socket", "Dusty", "Tumbler", "Flux", "Ember", "Buzz", "Quark", "Nudge", "Clank"];
 
@@ -1037,15 +1039,17 @@
   const REEF = { type: { puffer: "Pufferfish", seahorse: "Seahorse", octopus: "Octopus" }, eyes: { big: "Big eyes", dots: "Dot eyes" }, hat: HATS };
   const MONSTER = { type: { shaggy: "Shaggy monster", blob: "Three-eyed blob", tiny: "Tiny big-ears" }, eyes: { big: "Big eyes", dots: "Dot eyes" }, hat: HATS };
   const CAR = { type: { roadster: "Roadster", van: "Camper van", dumper: "Dump truck" }, eyes: { big: "Big headlight eyes", dots: "Dot headlight eyes" }, hat: HATS };
-  const SETS = { toy: TOY, reef: REEF, monster: MONSTER, car: CAR };
-  const SET_NAME = { toy: "Toy", reef: "Reef", monster: "Monster", car: "Car" };
+  const CRITTER = { type: { sloth: "Sloth", boar: "Wild boar" }, eyes: { dots: "Dot eyes", big: "Big eyes" }, hat: HATS };
+  const SETS = { toy: TOY, reef: REEF, monster: MONSTER, car: CAR, critter: CRITTER };
+  const SET_NAME = { toy: "Toy", reef: "Reef", monster: "Monster", car: "Car", critter: "Critter" };
   // main, accent and trim colours each toy starts with
   const TOY_COL = { teddy: ["#b07a4a", "#f0d6b0", "#e95420"], soldier: ["#c8143f", "#1d1a20", "#f6c344"], duck: ["#ffd23f", "#ff8c1a", "#2f5fd0"],
     jack: ["#6f4bd8", "#f6c344", "#3ecf8e"], windup: ["#9fb4c8", "#e95420", "#f6c344"], ragdoll: ["#6f9bff", "#e8782a", "#ff6f9f"],
     top: ["#ff5a5a", "#f7f7f2", "#2f5fd0"], block: ["#3ecf8e", "#f7f7f2", "#e95420"],
     puffer: ["#5cc8b8", "#f4f1e6", "#f6c344"], seahorse: ["#c77dff", "#ffd35a", "#ff8fb1"], octopus: ["#7b6cf0", "#cfc8ff", "#ff6f9f"],
     shaggy: ["#ff9f43", "#3ecf8e", "#ffffff"], blob: ["#9b5de5", "#d9c6ff", "#f6c344"], tiny: ["#4fb3e8", "#ff9fc0", "#f6c344"],
-    roadster: ["#2fb7a7", "#ffffff", "#f6c344"], van: ["#f6c344", "#ffffff", "#e95420"], dumper: ["#ff8c1a", "#59606a", "#f6c344"] };
+    roadster: ["#2fb7a7", "#ffffff", "#f6c344"], van: ["#f6c344", "#ffffff", "#e95420"], dumper: ["#ff8c1a", "#59606a", "#f6c344"],
+    sloth: ["#b59c7d", "#f1e6cf", "#3ecf8e"], boar: ["#8a6347", "#e8a998", "#e95420"] };
   const TOY_SKIN = "#f3d3b5";
   function cleanToy(s) {
     const kind = has(SETS, s.kind) ? s.kind : "toy", set = SETS[kind];
@@ -1189,6 +1193,33 @@
         `<path class="t1 ol" d="M74 88Q92 84 100 64Q80 66 68 80Z"/><path class="t2" d="M76 85Q89 81 94 69Q81 71 72 81Z"/>` +
         (s.hat === "none" ? `<path class="hcf ol" d="M56.5 80.5L60 71L63.5 80.5Z"/>` : "") + `<circle class="t1 ol" cx="60" cy="97" r="17"/><ellipse class="t1l" cx="60" cy="106" rx="8" ry="5"/>`,
     }),
+    // critters: original animals
+    sloth: (s) => ({
+      hy: 63, hr: 17, ex: [53, 67], ey: 64, er: 2.1, my: 73.6, mw: 4, mk: 4, L: [43, 90], R: [77, 90], ac: s.c1, hand: "#efe3cc", aw: 5, shw: 22, hat: true,
+      body: `<ellipse class="t1d ol" cx="50" cy="120" rx="6.5" ry="3.6"/><ellipse class="t1d ol" cx="70" cy="120" rx="6.5" ry="3.6"/>` +
+        `<path class="tclaw" d="M45 121.5q-1.5 2.5 1 3M48.5 122q-1 2.5 1.5 3M71.5 122q1 2.5-1.5 3M75 121.5q1.5 2.5-1 3"/>` +
+        `<ellipse class="t1 ol" cx="60" cy="99" rx="21" ry="21"/><ellipse class="t2" cx="60" cy="102" rx="12" ry="14"/>` +
+        `<path class="tfur" d="M43 92l3 2M42 101l3 1M77 92l-3 2M78 101l-3 1M47 112l2-2M73 112l-2-2"/>`,
+      head: `<path class="t1 ol" d="M45 56l2-7l3 4l2-7l3 5l2-7l3 5l2-6l3 6l2-5l3 7l2-4l2 6Z"/>` +
+        `<circle class="t1 ol" cx="60" cy="63" r="17"/><ellipse class="t2" cx="60" cy="66" rx="13.5" ry="11"/>` +
+        `<ellipse class="tpatch" cx="52.6" cy="64.4" rx="5.4" ry="3.2" transform="rotate(-18 52.6 64.4)"/>` +
+        `<ellipse class="tpatch" cx="67.4" cy="64.4" rx="5.4" ry="3.2" transform="rotate(18 67.4 64.4)"/>` +
+        `<ellipse class="tk" cx="60" cy="69.6" rx="2.7" ry="1.8"/>`,
+    }),
+    boar: (s) => ({
+      hy: 64, hr: 18, ex: [53.5, 66.5], ey: 60.5, er: 2.2, my: 79, mw: 4, mk: 3.4, L: [40, 90], R: [80, 90], ac: s.c1, hand: "#3a2a20", aw: 5.5, shw: 24, hat: true, chin: [66, 82],
+      back: `<path class="t1d ol" d="M46 54L41 38L55 48Z"/><path class="t2" d="M46.5 50.5L44 42L51.5 47.5Z"/>` +
+        `<path class="t1d ol" d="M74 54L79 38L65 48Z"/><path class="t2" d="M73.5 50.5L76 42L68.5 47.5Z"/>`,
+      body: `<rect class="tk" x="47" y="114" width="9" height="9" rx="2"/><rect class="tk" x="64" y="114" width="9" height="9" rx="2"/>` +
+        `<path class="tfur" d="M51.5 116v7M68.5 116v7"/>` +
+        `<path class="ttail" d="M82 108q9 0 7-7q-1.5-4-5-1"/>` +
+        `<ellipse class="t1 ol" cx="60" cy="99" rx="23" ry="20"/><ellipse class="t1l" cx="60" cy="103" rx="13" ry="12"/>` +
+        `<path class="tfur" d="M42 95l3 1M41 103l3 0M78 95l-3 1M79 103l-3 0"/>`,
+      head: `<path class="t1d ol" d="M47 52l2-8l3 5l2-9l3 7l3-9l3 9l3-7l2 9l3-5l2 8Z"/>` +
+        `<circle class="t1 ol" cx="60" cy="64" r="18"/>` +
+        `<path class="twh ol" d="M52.5 76.5Q48.5 76 49 71L51.3 72.6Q51.2 74.8 53.4 75Z"/><path class="twh ol" d="M67.5 76.5Q71.5 76 71 71L68.7 72.6Q68.8 74.8 66.6 75Z"/>` +
+        `<ellipse class="t2 ol" cx="60" cy="71.5" rx="8.5" ry="5.6"/><ellipse class="tnos" cx="57" cy="71.5" rx="1.3" ry="1.9"/><ellipse class="tnos" cx="63" cy="71.5" rx="1.3" ry="1.9"/>`,
+    }),
     // cars: seen from the front, the headlights are the eyes, no arms
     roadster: (s) => ({
       hy: 80, hr: 15, ex: [41, 79], ey: 97, er: 3.4, my: 104, mw: 6, mk: 3.6, shw: 34, hat: true, noArms: true,
@@ -1252,6 +1283,7 @@
     windup: ["Clockwork", "Tick", "Gearbox"], ragdoll: ["Patches", "Button", "Yarn"], top: ["Whirl", "Twirl", "Spin"], block: ["Abby", "Cubby", "Bricks"],
     puffer: ["Puff", "Prickles", "Bubble"], seahorse: ["Coral", "Curly", "Pippa"], octopus: ["Squish", "Ink", "Tangle"],
     shaggy: ["Grumble", "Shag", "Rumpus"], blob: ["Gloop", "Wobble", "Ooze"], tiny: ["Nib", "Squeaker", "Pip"],
+    sloth: ["Mossy", "Drowsy", "Hazel"], boar: ["Bristle", "Truffle", "Acorn"],
     roadster: ["Zippy", "Dart", "Swish"], van: ["Bumble", "Rover", "Sunny"], dumper: ["Boulder", "Rubble", "Digby"] };
   function randomToy(taken, kind) {
     const used = new Set(taken || []);
@@ -1567,6 +1599,10 @@
 .rb.sleep .robot.ball .bod{animation:bl-sleep 4s ease-in-out infinite}
 .rb.stale .robot.ball .bod{animation:none;transform:scale(1.05,.93)}
 @keyframes bl-idle{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+.tpatch{fill:color-mix(in srgb,var(--c1) 40%,#3a2618)}.tclaw{stroke:#efe3cc;stroke-width:1.4;fill:none;stroke-linecap:round}.tfur{stroke:color-mix(in srgb,var(--c1) 70%,#000);stroke-width:1.2;fill:none;stroke-linecap:round}.tnos{fill:color-mix(in srgb,var(--c2) 45%,#3a1a1a)}.ttail{stroke:var(--c1);stroke-width:2.6;fill:none;stroke-linecap:round}
+.rb.idle .robot.ty-sloth .bod,.rb.done .robot.ty-sloth .bod{transform-box:view-box;transform-origin:60px 122px;animation:sl-sway 5s ease-in-out infinite}
+@keyframes sl-sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+
 @keyframes bl-bounce{0%,100%{transform:translateY(0) scale(1.04,.96)}50%{transform:translateY(-5px) scale(.98,1.02)}}
 @keyframes bl-jump{0%,100%{transform:translateY(0) scale(1.08,.9)}35%{transform:translateY(-15px) scale(.95,1.06)}60%{transform:translateY(-15px) scale(1,1)}}
 @keyframes bl-sleep{0%,100%{transform:scale(1.04,.95)}50%{transform:scale(1.07,.92)}}
@@ -1702,7 +1738,7 @@
       .concat(s.acc !== "none" ? [PARTS.acc[s.acc]] : [], [PARTS.material[s.material].toLowerCase(), wear]).join(" · ");
   };
 
-  const api = { PARTS, RANGES, PALETTE, DEFAULTS, PERSON, ANIMALS, STICK, BALL, TOY, REEF, MONSTER, CAR, SETS, G_RANGES, randomStick, randomBall, randomToy, P_RANGES, P_PALETTE, SKINS, IMG_SLOTS, clean, random, svg, paint, install, describe, wearWord };
+  const api = { PARTS, RANGES, PALETTE, DEFAULTS, PERSON, ANIMALS, STICK, BALL, TOY, REEF, MONSTER, CAR, CRITTER, SETS, G_RANGES, randomStick, randomBall, randomToy, P_RANGES, P_PALETTE, SKINS, IMG_SLOTS, clean, random, svg, paint, install, describe, wearWord };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Robots = api;
 })(typeof window !== "undefined" ? window : globalThis);

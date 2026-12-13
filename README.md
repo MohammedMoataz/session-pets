@@ -1,7 +1,7 @@
 # Session pets
 
 A floating desktop character for every running Claude Code session. Each session gets one: a stick figure, a ball,
-a toy, a reef creature, a monster or a car. It shows what the session is doing (thinking, working, needs you,
+a toy, a reef creature, a monster, a car or a critter. It shows what the session is doing (thinking, working, needs you,
 done, dozing), lets you Allow or Deny a permission from its bubble, and jumps to the session's terminal when you
 click it.
 
