@@ -72,6 +72,13 @@ click it to open its terminal, right-click for its menu (robot, accessory, hide,
   Esc closes it and leaves it to the terminal (`askwin.html`).
 - **Sound:** tray → When a session needs you: the same chime, each session's own three-note tune, or its name
   spoken (`spd-say`). Mute and quiet mode silence all three.
+- **Playful pets (just for fun, tray → Playful pets):** when every session has rested 3 minutes, a few pets come out
+  of the bundle and stroll along the bottom of the screen for a couple of minutes (at most every 8–15 minutes), now and
+  then sitting down or stretching; two that meet chat with lines built from today's real numbers ("I changed 14 files
+  today 😎" / "Show-off. I'm at 2."). When a session finishes, it and a resting pet come out, high-five ✋ and go back.
+  Anything happening (a session busy again, the bundle opened, quiet mode) sends them back at once; a pet clicked or
+  picked up stops where it is. Only the picture changes (walking uses the Working pose); a session's state never does.
+  Each of the three can be switched off; "Play now" starts a stroll (`play.js`).
 - **Phone alerts:** tray → Phone alerts… takes an ntfy topic address. When you have been away (GNOME idle time) for
   the chosen minutes and a session waits, one short message goes there ("Run asks to use Bash"; never the command),
   and, unless turned off there, one when a session finishes while you are away ("Run is done"). "Make up a topic

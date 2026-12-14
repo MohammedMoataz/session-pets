@@ -260,3 +260,30 @@ body > * { transition: opacity .5s; }
 body.seen > * { opacity: .32; }
 body.seen:hover > * { opacity: 1; }
 .pet.ack .dot { background: #9d8f98; }
+
+/* ---------- playful pets (play.js): out for a stroll, a chat or a high-five ---------- */
+.pet.play #bub, .pet.play #card { display: none !important; }
+/* the picture for each pose (image characters): walk = Working, wave = Needs you, sit = Dozing, stand = Ready */
+.rb.play.pose-walk .robot.imgc .im:not(.s-working),
+.rb.play.pose-wave .robot.imgc .im:not(.s-needs),
+.rb.play.pose-sit .robot.imgc .im:not(.s-sleep),
+.rb.play.pose-stand .robot.imgc .im:not(.s-idle) { display: none !important; }
+.rb.play.pose-walk .robot.imgc .im.s-working,
+.rb.play.pose-wave .robot.imgc .im.s-needs,
+.rb.play.pose-sit .robot.imgc .im.s-sleep,
+.rb.play.pose-stand .robot.imgc .im.s-idle { display: inline !important; }
+.rb.play .robot.imgc .im { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)) !important; }
+#char.face-left > svg { transform: scaleX(-1); }
+.pet.play.pose-walk #char { animation: play-bob .34s ease-in-out infinite alternate; }
+@keyframes play-bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+.say {
+  position: relative; max-width: 180px; margin-bottom: 8px; padding: 6px 10px; border-radius: 12px;
+  background: #fff; color: #2c001e; font: 600 12.5px/1.3 Ubuntu, "Noto Sans", system-ui, sans-serif; text-align: center;
+  box-shadow: 0 4px 12px -4px #000a; animation: say-pop .22s ease-out; flex-shrink: 0;
+}
+.say::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.say.big { font-size: 34px; line-height: 1; padding: 4px 8px; background: transparent; box-shadow: none; }
+.say.big::after { display: none; }
+.say[hidden] { display: none; }
+@keyframes say-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.pet.play .zzz { display: none !important; } /* (no "z z" while out playing) */

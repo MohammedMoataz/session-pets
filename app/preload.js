@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("pets", {
   onState: (fn) => ipcRenderer.on("state", (_e, rec) => fn(rec)),
+  onPlay: (fn) => ipcRenderer.on("play", (_e, p) => fn(p)), // playful pets: { on, pose, face, say }
   onLeave: (fn) => ipcRenderer.on("leave", () => fn()),
   onCables: (fn) => ipcRenderer.on("cables", (_e, list) => fn(list)),
   drag: (phase, x, y) => ipcRenderer.send("drag", { phase, x, y }),

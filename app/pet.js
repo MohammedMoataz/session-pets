@@ -290,7 +290,8 @@
   }
 
   // Only the bubble, the card, the robot, its label and the badges take clicks.
-  const win = window.petWindow(pet, () => [bub, char, tag, ...(card.hidden ? [] : [card]), ...[moreEl, todoEl, fuel, filesEl, batt].filter((el) => !el.hidden)], char, {
+  const sayEl = $("say");
+  const win = window.petWindow(pet, () => [bub, char, tag, ...(sayEl.hidden ? [] : [sayEl]), ...(card.hidden ? [] : [card]), ...[moreEl, todoEl, fuel, filesEl, batt].filter((el) => !el.hidden)], char, {
     onClick: () => window.pets.focus(), // jump to this session's terminal
   });
   const reshape = win.reshape;
@@ -308,6 +309,21 @@
   filesEl.addEventListener("click", (e) => {
     e.stopPropagation();
     window.pets.files();
+  });
+
+  // Playful pets (main: play.js): out of the bundle for a stroll, a chat or a high-five. Only the picture changes.
+  const POSES = ["walk", "stand", "wave", "sit"];
+  window.pets.onPlay((p) => {
+    pet.classList.toggle("play", Boolean(p.on));
+    pet.classList.remove(...POSES.map((x) => "pose-" + x));
+    if (p.on && POSES.includes(p.pose)) pet.classList.add("pose-" + p.pose);
+    char.classList.toggle("face-left", Boolean(p.on && p.face < 0));
+    const text = p.on ? String(p.say || "") : "";
+    sayEl.hidden = !text;
+    sayEl.textContent = text;
+    sayEl.classList.toggle("big", /^\p{Extended_Pictographic}+$/u.test(text));
+    if (p.on) card.hidden = true;
+    reshape();
   });
 
   window.pets.onState((r) => {

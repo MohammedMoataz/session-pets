@@ -56,6 +56,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 let settings = {
   muted: false, positions: {}, assign: {}, kidSpots: {}, quiet: "auto", group: true, home: { display: null, corner: "br" },
+  play: { wander: true, chat: true, highfive: true }, // tray → Playful pets (play.js)
   sound: "chime", // chime | tune (each session its own) | voice (says the session's name)
   fadeSeen: true, // fade the pet of the terminal you are looking at
   phone: { url: "", after: 5, done: true }, // ntfy topic for "needs you" (and "is done") while you are away, and minutes away
@@ -72,6 +73,7 @@ function loadSettings() {
   if (!["auto", "on", "off"].includes(settings.quiet)) settings.quiet = "auto";
   if (!["chime", "tune", "voice"].includes(settings.sound)) settings.sound = "chime";
   settings.phone = { url: "", after: 5, done: true, ...(settings.phone || {}) };
+  settings.play = { wander: true, chat: true, highfive: true, ...(settings.play || {}) };
   // The pet window grew taller (its robot stays at the bottom): move saved spots up once.
   const grew = WIN_H - (settings.winH || OLD_WIN_H);
   if (grew) {
@@ -723,6 +725,7 @@ function scan() {
     const json = JSON.stringify({ ...payload, since: Math.round(payload.since), quiet: Math.floor(payload.quiet / 60) });
     if (json === pet.json) continue;
     if (payload.state === "needs" && (!pet.payload || pet.payload.state !== "needs" || pet.payload.since !== payload.since)) notifyNeeds(pet, payload);
+    const before = pet.payload && pet.payload.state;
     pet.payload = payload;
     pet.json = json;
     if (pet.win.isDestroyed()) continue;
@@ -733,6 +736,7 @@ function scan() {
     }
     send(pet);
     syncKids(pet);
+    if (pet.ready) playful.onChange(pet, before);
   }
   crowd();
   for (const key of [...pets.keys()]) if (!sessions.has(key)) removePet(key);
@@ -850,9 +854,9 @@ function crowd() {
   const bundling = settings.bundle !== false;
   const visible = all.filter((p) => p.hiddenWhile === null);
   const closed = Date.now() > expandUntil;
-  const fold = bundling
+  const fold = (bundling
     ? (closed && visible.length >= 2 ? visible : [])
-    : settings.group && all.length > CROWD_AT && closed && resting.length >= 2 ? resting : [];
+    : settings.group && all.length > CROWD_AT && closed && resting.length >= 2 ? resting : []).filter((p) => !p.playing); // (out playing: play.js)
   const ids = new Set(fold.map((p) => p.key));
   for (const p of all) {
     const was = p.folded;
@@ -861,7 +865,7 @@ function crowd() {
     if (p.folded) hidePet(p);
     else if (shouldShow(p)) showPet(p);
   }
-  const inBundle = bundling ? (visible.length >= 2 ? visible : []) : fold; // open or not, the bundle stays as the anchor
+  const inBundle = (bundling ? (visible.length >= 2 ? visible : []) : fold).filter((p) => !p.playing); // open or not, the bundle stays as the anchor
   const members = inBundle.map((p) => ({ key: p.key, name: p.payload.name, state: p.payload.state, since: p.payload.since, robot: lookFor(p.key, p.payload.project) }));
   if (!members.length) {
     if (group && !group.win.isDestroyed()) group.win.hide();
@@ -936,6 +940,7 @@ function layoutBundle() {
   });
 }
 function openBundle() {
+  playful.halt(); // (pets out playing jump back first)
   if (!group || group.win.isDestroyed() || !group.members.length) return;
   expandUntil = Date.now() + BUNDLE_OPEN_MS;
   layoutBundle();
@@ -985,6 +990,7 @@ const quiet = { on: false, why: "" };
 function setQuiet(on, why) {
   if (on === quiet.on && why === quiet.why) return;
   Object.assign(quiet, { on, why });
+  if (on) playful.stop();
   sendAll();
   updateTray();
 }
@@ -1085,6 +1091,17 @@ function appMenu() {
         checked: (settings.petSize || "normal") === id,
         click: () => { settings.petSize = id; changed(); sendAll(); },
       })),
+    },
+    {
+      label: "Playful pets",
+      submenu: [
+        ...[["wander", "Stroll along the screen when all are resting"], ["chat", "Chat with each other"], ["highfive", "High-five when a session finishes"]].map(([k, label]) => ({
+          label, type: "checkbox", checked: settings.play[k] !== false,
+          click: () => { settings.play = { ...settings.play, [k]: settings.play[k] === false }; changed(); if (settings.play[k] === false) playful.stop(); },
+        })),
+        { type: "separator" },
+        { label: "Play now", enabled: !quiet.on, click: () => { if (bundleOpen()) closeBundle(); playful.playNow(); } },
+      ],
     },
     { label: "New Claude session…  (Super+Alt+C)", click: openLaunch },
     { label: "Open the session waiting longest  (Super+Alt+N)", click: openNextWaiting },
@@ -1290,6 +1307,7 @@ ipcMain.on("drag", (event, { phase, x, y }) => {
   const win = isGroup ? group.win : kid ? kid.win : pet && pet.win;
   if (!win || win.isDestroyed()) return;
   if (phase === "start") {
+    if (pet && !kid) playful.release(pet); // picked up while playing: it stays where it is put
     const [wx, wy] = win.getPosition();
     drags.set(win, { wx, wy, x, y });
   } else if (phase === "move" && drags.has(win)) {
@@ -1363,6 +1381,7 @@ ipcMain.on("focus", (event) => {
     setTimeout(crowd, 60_500);
     return;
   }
+  playful.release(pet);
   focusTerminal(pet);
   if (bundleOpen()) closeBundle(); // picked one: the rest fold back
 });
@@ -1493,6 +1512,21 @@ ipcMain.on("ask-reply", (event, { id, reply } = {}) => {
 
 // ---------- your day ----------
 const stats = createStats(DAYS_DIR);
+// ---------- playful pets: wander, chat, high-five (play.js) ----------
+const playful = require("./play")({
+  pets, screen, WIN_W, WIN_H,
+  groupWin: () => group && group.win,
+  bundling: () => settings.bundle !== false,
+  bundleOpen: () => bundleOpen(),
+  crowd: () => crowd(),
+  drawCables: () => drawCables(),
+  settings: () => settings.play,
+  quiet: () => quiet.on,
+  factsFor: (pet) => {
+    const id = pet.reg && pet.reg.sessionId;
+    return id ? stats.report(require("./stats.js").dateOf()).sessions.find((s) => s.id === id) : null;
+  },
+});
 let reportWin = null;
 function openReport() {
   if (reportWin && !reportWin.isDestroyed()) {
@@ -1904,6 +1938,7 @@ app.whenReady().then(() => {
   setInterval(checkQuiet, 5000);
   setInterval(updateTray, 5000);
   setInterval(checkAway, 15000);
+  setInterval(() => playful.check(), 20000);
   setInterval(() => stats.save(), 60_000);
   setInterval(sweepMeters, 3600_000);
   scan();
