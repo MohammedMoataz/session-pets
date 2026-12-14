@@ -171,6 +171,58 @@ function projectColour(project) {
   return all[h % all.length];
 }
 
+// ---------- the session's own colour (/color in Claude Code) ----------
+// Claude Code records it in the session's transcript as {"type":"agent-color","agentColor":"red"}; "default" clears it.
+// Only the bytes added since the last look are read, so big transcripts cost nothing after the first scan.
+const TRANSCRIPTS_DIR = path.join(HOME, ".claude", "projects");
+const SESSION_COLOURS = { red: "#ef4444", orange: "#f97316", yellow: "#eab308", green: "#22c55e", cyan: "#06b6d4", blue: "#3b82f6", purple: "#a855f7", pink: "#ec4899" };
+const sessionColours = new Map(); // sessionId -> { file, off, rest, colour, looked }
+function sessionColour(sessionId) {
+  if (!sessionId) return null;
+  let s = sessionColours.get(sessionId);
+  if (!s) sessionColours.set(sessionId, (s = { file: null, off: 0, rest: Buffer.alloc(0), colour: null, looked: 0 }));
+  if (!s.file) {
+    if (Date.now() - s.looked < 30_000) return s.colour;
+    s.looked = Date.now();
+    try {
+      for (const dir of fs.readdirSync(TRANSCRIPTS_DIR)) {
+        const f = path.join(TRANSCRIPTS_DIR, dir, `${sessionId}.jsonl`);
+        if (fs.existsSync(f)) { s.file = f; break; }
+      }
+    } catch {}
+    if (!s.file) return s.colour;
+  }
+  let fd = null;
+  try {
+    const size = fs.statSync(s.file).size;
+    if (size < s.off) Object.assign(s, { off: 0, rest: Buffer.alloc(0), colour: null }); // rewritten: read it again
+    fd = fs.openSync(s.file, "r");
+    while (s.off < size) {
+      const chunk = Buffer.alloc(Math.min(4 << 20, size - s.off));
+      const got = fs.readSync(fd, chunk, 0, chunk.length, s.off);
+      if (!got) break;
+      s.off += got;
+      const buf = Buffer.concat([s.rest, chunk.subarray(0, got)]);
+      const end = buf.lastIndexOf(10); // whole lines only; the rest waits for the next look
+      s.rest = end < 0 ? buf : buf.subarray(end + 1);
+      if (end < 0) continue;
+      const text = buf.toString("utf8", 0, end);
+      const at = text.lastIndexOf('"type":"agent-color"');
+      if (at < 0) continue;
+      const line = text.slice(text.lastIndexOf("\n", at) + 1, (text.indexOf("\n", at) + 1 || text.length + 1) - 1);
+      try {
+        const rec = JSON.parse(line);
+        s.colour = SESSION_COLOURS[String(rec.agentColor || "").toLowerCase()] || null;
+      } catch {}
+    }
+  } catch {
+    s.file = null; // moved or gone: look for it again later
+  } finally {
+    if (fd !== null) try { fs.closeSync(fd); } catch {}
+  }
+  return s.colour;
+}
+
 /** The robot a session wears: its project's chosen robot if it has one, else its own one by position; plus the project's accessory. */
 function lookFor(key, project) {
   const p = projects[project] || {};
@@ -483,6 +535,7 @@ function compose(key, reg, rec, asks) {
     answerable: Boolean(ask && ask.question),
     loop: rec && rec.loop && rec.loop.why ? { why: rec.loop.why, at: rec.loop.at } : null,
     ctx: meters.ctx.has(reg.sessionId) ? meters.ctx.get(reg.sessionId) : null,
+    sessionColour: reg.demo ? null : sessionColour(reg.sessionId), // set with /color in the session
     tune: tuneFor(reg.name || path.basename(cwd)),
     limitPct: meters.limits ? meters.limits.worst : 0, // (so a change in the limits repaints the pets)
   };
@@ -756,6 +809,8 @@ function scan() {
     if (!sessions.has(key) && !pets.has(key)) delete settings.assign[k];
   }
   sweepAgentDirs(new Set([...sessions.values()].map((r) => r.sessionId)));
+  const liveIds = new Set([...sessions.values()].map((r) => r.sessionId));
+  for (const id of sessionColours.keys()) if (!liveIds.has(id)) sessionColours.delete(id);
   drawCables();
   stats.tick(counted);
   refreshAskWindow();

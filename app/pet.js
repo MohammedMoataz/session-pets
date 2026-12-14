@@ -325,6 +325,12 @@
     // the project's colour: a stripe on the name tag (see "Colour for …" in the pet's menu)
     tag.style.boxShadow = /^#[0-9a-f]{6}$/i.test(r.colour || "") ? `inset 5px 0 0 ${r.colour}, 0 0 0 1.5px ${r.colour}99` : "";
     tag.style.paddingLeft = r.colour ? "13px" : "";
+    // the session's own colour (/color in Claude Code) fills the name tag
+    const sc = /^#[0-9a-f]{6}$/i.test(r.sessionColour || "") ? r.sessionColour : "";
+    const light = sc && (parseInt(sc.slice(1, 3), 16) * 299 + parseInt(sc.slice(3, 5), 16) * 587 + parseInt(sc.slice(5, 7), 16) * 114) / 1000 > 150;
+    tag.style.background = sc;
+    tag.style.color = sc ? (light ? "#1a1016" : "#fff") : "";
+    tag.style.fontWeight = sc ? "600" : "";
     tag.title = `${r.robot ? r.robot.name + " · " : ""}${r.cwd || ""}\nClick the robot to open its terminal`;
     document.title = `Session pet: ${r.name}`;
     // Subagents have their own small windows; past four they show here as "+N".
