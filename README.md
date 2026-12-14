@@ -55,7 +55,8 @@ The hub listens on `127.0.0.1` only. To use another port, run `PORT=5000 npm run
 
 - **Context gauge and usage-limit warnings:** paste `hooks/statusline-snippet.sh` near the top of your Claude Code
   status line script, after the line that reads the input (`input=$(cat)`).
-- **Phone alerts:** tray icon → Phone alerts… and enter an [ntfy](https://ntfy.sh) topic you pick yourself.
+- **Phone alerts:** tray icon → Phone alerts… → Make my phone link, then scan the QR code with your phone's camera
+  (the [ntfy](https://ntfy.sh) app subscribes by itself on Android; on iPhone paste the topic name into the app).
 - **Sandbox:** Electron's sandbox needs a one-time fix, explained in `app/README.md` under Notes.
 
 ## Run it by hand

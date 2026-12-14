@@ -73,10 +73,12 @@ click it to open its terminal, right-click for its menu (robot, accessory, hide,
   Esc closes it and leaves it to the terminal (`askwin.html`).
 - **Sound:** tray → When a session needs you: the same chime, each session's own three-note tune, or its name
   spoken (`spd-say`). Mute and quiet mode silence all three.
-- **Phone alerts:** tray → Phone alerts… takes an ntfy topic address. When you have been away (GNOME idle time) for
-  the chosen minutes and a session waits, one short message goes there ("Run asks to use Bash"; never the command),
-  and, unless turned off there, one when a session finishes while you are away ("Run is done"). "Make up a topic
-  name" fills in a long random topic.
+- **Phone alerts:** tray → Phone alerts… → "Make my phone link" makes a long random ntfy topic, saves it (alerts on)
+  and shows a QR code: on Android it holds an `ntfy://` link that opens the ntfy app and subscribes; on iPhone (whose
+  app cannot open those) it holds the topic's web address, with the topic name to paste into the app. The QR code is
+  drawn by `qr.js`, no extra package. When you have been away (GNOME idle time) for the chosen minutes and a session
+  waits, one short message goes there ("Run asks to use Bash"; never the command), and, unless turned off there, one
+  when a session finishes while you are away ("Run is done"). Your own topic or server goes under "Use my own topic".
   Off until you set a topic; skipped in quiet mode.
 - **Your day:** the app counts per session the time working and waiting on you, permissions, test runs, subagents
   and files changed into `~/.claude/pets/days/<date>.json` (`stats.js`). Tray → Your day… shows it
@@ -91,20 +93,22 @@ click it to open its terminal, right-click for its menu (robot, accessory, hide,
   it in a GNOME Terminal with `claude attach <id>`, or raises the terminal already attached to it. Right-click:
   Show its recent output (`claude logs`), Stop this session… (`claude stop`), Remove from the list… (`claude rm`);
   the last two ask first.
-- **One bundle (the default):** every pet folds into one stack, "All sessions", whose bubble counts them ("12 sessions ·
+- **Each pet on its own (the default):** pets stand in a row by position; click one to open its session. Past five,
+  only resting sessions fold into one group.
+- **One bundle (tray → Keep all pets in one bundle, off by default):** every pet folds into one stack, "All sessions", whose bubble counts them ("12 sessions ·
   3 working", or in red "2 need you"); each stacked character shows its own session's state. Click it and the pets
   spread out beside it in rows, toward the middle of the screen, far enough apart to read (212 × 236 px, closer only
   when they would not fit); their saved spots do not change. Picking one opens it and the rest fold back, as they do
   20 seconds after the mouse was last on any of them, or when the bundle is clicked again. Super+Alt+P opens it.
-  Tray or the bundle's menu → Keep all pets in one bundle turns it off: then, past five, only resting sessions fold
-  (clicking that group opens `claude agents` when they are background sessions).
+  Clicking the resting group opens `claude agents` when they are background sessions.
 - **Bubbles fit their window:** the summary under a bubble shows 2 lines, up to 5 under the mouse, and fewer when the
   window has no room, so the state line is never cut off.
 - **Hover card:** rest the mouse on a pet for a moment: its name in the project colour, state and how long, what it
   is doing, its folder, and Open / Output / Stop buttons.
 - **Project colours:** each project's name tag gets a colour (right-click → Colour for …, or automatic).
-- **Needs you:** a desktop notification with an Open button (tray → Desktop notification when a session needs
-  you); image characters glow red. **Super+Alt+N** opens the session that has waited longest.
+- **Desktop notifications are off by default:** tray → Show desktop notifications (`"notify": true` in
+  settings.json) turns on every pop-up, such as "needs you" with an Open button and the login warnings.
+- **Needs you:** image characters glow red. **Super+Alt+N** opens the session that has waited longest.
 - **Pet size:** tray → Pet size (Small, Normal, Large).
 - **Image characters** can also have Tidying memory (compacting) and No change for a while (stale) pictures.
 - **New Claude session:** the app writes a dock launcher, `~/.local/share/applications/claude-new-session.desktop`
@@ -117,7 +121,7 @@ click it to open its terminal, right-click for its menu (robot, accessory, hide,
   Claude's one-line result and buttons for their pull requests (`done.js`, from `~/.claude/jobs/*/state.json`).
   Copy as text puts the list on the clipboard.
 - **Login expiry:** once an hour the app asks `claude auth status` (no token is read). From 48 hours before
-  `loginExpiresAt`, the tray icon gets the amber dot and a Renew login item (`claude auth login`), plus one
+  `loginExpiresAt`, the tray icon gets the amber dot and a Renew login item (`claude auth login`), plus (with desktop notifications on) one
   notification per level per day: urgent in the last 6 hours and after it has expired (`login.js`).
 
 ## Subagents

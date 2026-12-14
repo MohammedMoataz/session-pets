@@ -1,4 +1,4 @@
-// The group window. In bundle mode (the default) it holds every session: click it and they spread out
+// The group window. In bundle mode (off by default) it holds every session: click it and they spread out
 // beside it, pick one to open it, and they fold back by themselves. Otherwise, with many sessions, the
 // resting ones (Ready or Done) fold into it. Right-click lists them.
 (() => {

@@ -2,32 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <title>Session pets: phone alerts</title>
 <link rel="stylesheet" href="panel.css">
+<style>
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 0 0 14px; background: var(--field); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 12px; }
+  .seg button { border: 0; border-radius: 0; min-height: 36px; background: none; font-weight: 500; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .qrwrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+  .qr { width: 232px; height: 232px; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  .qr svg { display: block; width: 100%; height: 100%; }
+  ol { margin: 0; padding-left: 20px; color: var(--ink); }
+  ol li { margin-bottom: 6px; }
+  .topic { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .topic code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 13px/1.4 ui-monospace, "Ubuntu Mono", monospace; background: var(--chip); padding: 8px 10px; border-radius: 8px; }
+  .topic button { min-height: 34px; padding: 6px 12px; }
+  .on { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--ink); }
+  .on i { width: 9px; height: 9px; border-radius: 50%; background: #3ecf8e; }
+  .off i { background: #c9bfc6; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--mut); font-size: 13px; margin-bottom: 10px; }
+  .opts { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
+  .opts label { margin: 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 520px) { .qrwrap { grid-template-columns: minmax(0, 1fr); } }
+</style>
 </head>
 <body>
 <main>
   <h1>Ping my phone when I'm away</h1>
-  <p>When you have not touched the keyboard or mouse for a while and a session is waiting for you (or finishes), the
-     pets send one short message ("Factory Videos needs you", "Factory Videos is done") to an <b>ntfy</b> topic. Install the ntfy app on your phone and subscribe
-     to the same topic. Pick a long, hard-to-guess topic name: anyone who knows it can read the messages.</p>
-  <form id="f" autocomplete="off">
-    <label>ntfy topic address (empty = off)
-      <input type="url" id="url" placeholder="https://ntfy.sh/my-long-secret-topic-name" spellcheck="false">
-    </label>
-    <div class="row" style="margin: -4px 0 12px"><button type="button" id="make">Make up a topic name</button></div>
+  <p>When you have not touched the keyboard or mouse for a while and a session needs you (or finishes), the pets send one
+     short message ("Factory Videos needs you") to your phone through the free <b>ntfy</b> app.</p>
+
+  <div class="row" style="margin-bottom: 14px">
+    <button type="button" class="pri" id="make">Make my phone link</button>
+    <span class="on off" id="state"><i></i><span>Alerts are off</span></span>
+  </div>
+
+  <section class="card" id="link" hidden aria-label="Your phone link">
+    <div class="seg" role="group" aria-label="Your phone">
+      <button type="button" data-os="android" aria-pressed="true">Android</button>
+      <button type="button" data-os="iphone" aria-pressed="false">iPhone</button>
+    </div>
+    <div class="qrwrap">
+      <div class="qr" id="qr" role="img" aria-label="QR code of your phone link"></div>
+      <div>
+        <ol id="steps"></ol>
+      </div>
+    </div>
+    <div class="topic"><code id="topic"></code><button type="button" id="copy">Copy</button></div>
+    <div class="row" style="margin-top: 12px"><button type="button" id="test">Send a test</button></div>
+  </section>
+
+  <div class="opts">
     <label>Away for at least
       <select id="after"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
     </label>
-    <label style="flex-direction: row; align-items: center; gap: 8px"><input type="checkbox" id="done" style="min-height: 0">
+    <label style="flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px"><input type="checkbox" id="done" style="min-height: 0">
       Also when a session finishes while I'm away</label>
-    <div class="row">
-      <button type="submit" class="pri">Save</button>
-      <button type="button" id="test">Send a test</button>
-    </div>
-    <p class="note" id="note" role="status"></p>
-  </form>
+  </div>
+
+  <details id="own">
+    <summary>Use my own topic or ntfy server</summary>
+    <form id="f" autocomplete="off">
+      <label>ntfy topic address (empty = alerts off)
+        <input type="url" id="url" placeholder="https://ntfy.sh/my-long-secret-topic-name" spellcheck="false">
+      </label>
+      <div class="row"><button type="submit">Save this address</button></div>
+    </form>
+  </details>
+  <p class="note" id="note" role="status"></p>
 </main>
 <script src="phone.js"></script>
 </body>

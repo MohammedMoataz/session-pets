@@ -19,6 +19,12 @@ const REGISTRY_DIR = path.join(HOME, ".claude", "sessions");
 const PETS_DIR = path.join(HOME, ".claude", "pets");
 // Notifications: their own file (GNOME caches icons by path) and the same picture as a large image beside the text.
 const NOTIFY_PNG = path.join(__dirname, "notify.png");
+/** Every desktop pop-up goes through here: nothing is shown unless "notify" is turned on. */
+function toast(args, opts, done) {
+  if (settings.notify !== true) return;
+  if (typeof opts === "function") [opts, done] = [{}, opts];
+  execFile("notify-send", args, opts || {}, done || (() => {}));
+}
 const NOTIFY_ICON = ["-i", NOTIFY_PNG, "-h", `string:image-path:file://${NOTIFY_PNG}`];
 const STATUS_DIR = path.join(PETS_DIR, "status");
 const AGENTS_DIR = path.join(PETS_DIR, "agents"); // <session>/<agent>.json, one per subagent
@@ -58,6 +64,9 @@ let settings = {
   muted: false, positions: {}, assign: {}, kidSpots: {}, quiet: "auto", group: true, home: { display: null, corner: "br" },
   sound: "chime", // chime | tune (each session its own) | voice (says the session's name)
   fadeSeen: true, // fade the pet of the terminal you are looking at
+  bundle: false, // true folds every pet into one bundle you click to spread; off: each pet stands on its own
+  notify: false, // desktop pop-ups (notify-send); off unless turned on in the tray menu
+  arrange: true, // pets stand (and open from the bundle) in the order of their characters' positions
   phone: { url: "", after: 5, done: true }, // ntfy topic for "needs you" (and "is done") while you are away, and minutes away
 };
 function loadSettings() {
@@ -102,8 +111,8 @@ function loadRoster() {
     roster = Robots.DEFAULTS.map(Robots.clean);
   }
 }
-// Robots are handed out at random; people (kind "person") go to the sessions you give them,
-// and are handed out at random too once every robot is archived. Archived characters are never used.
+// Characters are handed out by position (the roster order); people (kind "person") go to the sessions you give them,
+// and are handed out by position too once every robot is archived. Archived characters are never used.
 const robotsOnly = () => roster.filter((r) => r.kind !== "person" && r.kind !== "image" && !r.archived);
 // teammates: drawn people and image characters
 const people = () => roster.filter((r) => (r.kind === "person" || r.kind === "image") && !r.archived);
@@ -115,17 +124,24 @@ const pool = () => {
   const on = all.filter((r) => r.enabled);
   return on.length ? on : all.length ? all : people().length ? people() : Robots.DEFAULTS.map(Robots.clean);
 };
-/** Each session keeps one random robot; two live sessions share a look only when the pool runs out. */
+/** By position: the first character (in roster order) used by the fewest of `taken`, so the lowest free
+ *  position when there is one; with every position in use it starts again from the top. No chance involved. */
+function byPosition(live, taken) {
+  const uses = new Map();
+  for (const id of taken) uses.set(id, (uses.get(id) || 0) + 1);
+  let best = live[0];
+  for (const r of live) if ((uses.get(r.id) || 0) < (uses.get(best.id) || 0)) best = r;
+  return best;
+}
+/** Each session keeps one character: a new session takes the first position no running session is using. */
 function robotFor(key) {
   const live = pool();
   const owner = people().find((r) => r.id === settings.assign[key]);
   if (owner) return owner;
   const current = live.find((r) => r.id === settings.assign[key]);
   if (current) return current;
-  const taken = new Set([...pets.keys()].filter((k) => k !== key).map((k) => settings.assign[k]));
-  const free = live.filter((r) => !taken.has(r.id));
-  const from = free.length ? free : live;
-  const choice = from[Math.floor(Math.random() * from.length)];
+  const taken = Object.entries(settings.assign).filter(([k]) => k !== key && !k.includes("/")).map(([, v]) => v);
+  const choice = byPosition(live, taken);
   settings.assign[key] = choice.id;
   saveSettings();
   return choice;
@@ -144,7 +160,6 @@ function saveProjects() {
     fs.renameSync(PROJECTS_FILE + ".tmp", PROJECTS_FILE);
   } catch {}
 }
-/** The robot a session wears: its project's chosen robot if it has one, else its random one; plus the project's accessory. */
 // Each project's name tag gets its own colour, so many look-alike pets can be told apart.
 const PROJECT_COLOURS = { Blue: "#3b82f6", Green: "#22c55e", Orange: "#f97316", Pink: "#ec4899", Purple: "#a855f7", Teal: "#14b8a6", Yellow: "#eab308", Red: "#ef4444" };
 function projectColour(project) {
@@ -156,6 +171,7 @@ function projectColour(project) {
   return all[h % all.length];
 }
 
+/** The robot a session wears: its project's chosen robot if it has one, else its own one by position; plus the project's accessory. */
 function lookFor(key, project) {
   const p = projects[project] || {};
   const fixed = p.robot && roster.find((r) => r.id === p.robot);
@@ -163,16 +179,15 @@ function lookFor(key, project) {
   return forWindow(p.acc && Robots.PARTS.acc[p.acc] && base.kind !== "image" ? { ...base, acc: p.acc } : base);
 }
 
-/** A subagent gets its own robot, different from its main robot and its siblings when the pool allows. */
+/** A subagent gets its own robot by position, different from its main robot and its siblings when the pool allows. */
 function robotForAgent(key, agentId) {
   const akey = `${key}/${agentId}`;
   const live = pool();
   const current = live.find((r) => r.id === settings.assign[akey]);
   if (current) return current;
-  const family = new Set(Object.entries(settings.assign).filter(([k]) => k === key || k.startsWith(key + "/")).map(([, v]) => v));
-  const free = live.filter((r) => !family.has(r.id));
-  const from = free.length ? free : live;
-  const choice = from[Math.floor(Math.random() * from.length)];
+  // by position too: the first one its main robot and its siblings are not wearing
+  const family = Object.entries(settings.assign).filter(([k]) => k === key || k.startsWith(key + "/")).map(([, v]) => v);
+  const choice = byPosition(live, family);
   settings.assign[akey] = choice.id;
   saveSettings();
   return choice;
@@ -832,7 +847,7 @@ function importPacks() {
       fs.writeFileSync(ROSTER_FILE + ".tmp", JSON.stringify(list, null, 2));
       fs.renameSync(ROSTER_FILE + ".tmp", ROSTER_FILE);
       fs.renameSync(file, path.join(IMAGES_DIR, "packs", `${Date.now()}-${name}`));
-      execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Session pets", `${spec.name} is ready: ${Object.keys(spec.imgs).length} pictures added.`], () => {});
+      toast(["-a", "Session pets", ...NOTIFY_ICON, "Session pets", `${spec.name} is ready: ${Object.keys(spec.imgs).length} pictures added.`], () => {});
     } catch (err) {
       console.error(`importing ${name}:`, err.message);
     }
@@ -861,11 +876,13 @@ function crowd() {
     if (p.folded) hidePet(p);
     else if (shouldShow(p)) showPet(p);
   }
-  const inBundle = bundling ? (visible.length >= 2 ? visible : []) : fold; // open or not, the bundle stays as the anchor
+  let inBundle = bundling ? (visible.length >= 2 ? visible : []) : fold; // open or not, the bundle stays as the anchor
+  if (settings.arrange) inBundle = [...inBundle].sort((a, b) => rankOf(a) - rankOf(b)); // listed by position
   const members = inBundle.map((p) => ({ key: p.key, name: p.payload.name, state: p.payload.state, since: p.payload.since, robot: lookFor(p.key, p.payload.project) }));
   if (!members.length) {
     if (group && !group.win.isDestroyed()) group.win.hide();
     if (group) group.members = [];
+    arrange();
     drawCables();
     return;
   }
@@ -885,6 +902,7 @@ function crowd() {
   group.members = members;
   sendGroup();
   if (group.ready && !group.win.isVisible()) group.win.showInactive();
+  arrange();
   drawCables();
 }
 // ---------- the bundle: click it and every pet spreads out beside it; they fold back by themselves ----------
@@ -909,7 +927,9 @@ function layoutBundle() {
   const up = gy + WIN_H / 2 > wa.y + wa.height / 2;
   const rank = (st) => (st === "needs" ? 0 : ["working", "thinking", "compacting", "stale"].includes(st) ? 1 : 2);
   const list = [...pets.values()].filter((p) => p.ready && p.hiddenWhile === null)
-    .sort((a, b) => rank(a.payload.state) - rank(b.payload.state) || String(a.payload.name).localeCompare(String(b.payload.name)));
+    .sort((a, b) => settings.arrange
+      ? rankOf(a) - rankOf(b) // by their characters' positions, 1 nearest the bundle
+      : rank(a.payload.state) - rank(b.payload.state) || String(a.payload.name).localeCompare(String(b.payload.name)));
   // Far enough apart that bubbles and name tags (up to ~190 px wide) do not cover each other; closer only
   // when that many pets would not fit on the screen otherwise.
   const room = left ? gx - wa.x : wa.x + wa.width - WIN_W - gx; // for columns beside the bundle
@@ -975,6 +995,52 @@ function toggleBundle() {
 }
 ipcMain.on("hover", () => keepBundleOpen());
 
+
+// ---------- pets stand in a row by their characters' positions (the roster order) ----------
+// They read 1, 2, 3 left to right from the home corner's side; the resting group comes after the last.
+// The row is rebuilt whenever who is shown, a character or a position changes. A pet you drag stays
+// where you put it until then. Off in the tray menu, pets keep the spots you drag them to instead.
+const rankOf = (pet) => {
+  const id = pet.payload && pet.payload.robot && pet.payload.robot.id;
+  const i = roster.findIndex((r) => r.id === id);
+  return i < 0 ? roster.length : i;
+};
+let rowSig = "";
+function arrange(force = false) {
+  if (!settings.arrange || settings.bundle !== false) return; // bundle mode lays pets out itself (by position too)
+  const row = [...pets.values()]
+    .filter((p) => p.ready && !p.folded && p.hiddenWhile === null && !p.win.isDestroyed())
+    .sort((a, b) => rankOf(a) - rankOf(b)); // stable: two sessions on one character keep their start order
+  const withGroup = Boolean(group && !group.win.isDestroyed() && group.members.length);
+  const d = homeDisplay();
+  const sig = [d.id, settings.home.corner, JSON.stringify(d.workArea), withGroup, ...row.map((p) => `${p.key}:${rankOf(p)}`)].join("|");
+  const fresh = force || sig !== rowSig;
+  rowSig = sig;
+  // a pet you dragged stays put until the row changes; the rest are put back (a window shown just after
+  // it was moved can land on its old spot, so this runs on every scan, not only when the row changes)
+  if (fresh) for (const p of row) p.dragged = false;
+  // slots grow away from the home corner; from a right-hand corner fill them backwards so the row reads 1, 2, 3 left to right
+  const fromRight = settings.home.corner.endsWith("r");
+  const n = row.length + (withGroup ? 1 : 0);
+  let moved = false;
+  row.forEach((pet, i) => {
+    pet.slot = fromRight ? n - 1 - i : i;
+    if (pet.dragged || drags.has(pet.win)) return;
+    const home = slotPosition(pet.slot);
+    const [x, y] = pet.win.getPosition();
+    if (x === home.x && y === home.y) return;
+    pet.win.setPosition(home.x, home.y);
+    placeKids(pet);
+    moved = true;
+  });
+  if (withGroup && !(group.dragged && !fresh) && !drags.has(group.win)) {
+    if (fresh) group.dragged = false;
+    const home = slotPosition(fromRight ? 0 : row.length);
+    const [x, y] = group.win.getPosition();
+    if (x !== home.x || y !== home.y) { group.win.setPosition(home.x, home.y); moved = true; }
+  }
+  if (moved) drawCables();
+}
 function sendGroup() {
   if (!group || !group.ready || group.win.isDestroyed()) return;
   group.win.webContents.send("state", { members: group.members, quiet: quiet.on, bundle: settings.bundle !== false, open: bundleOpen() });
@@ -1050,6 +1116,7 @@ function lineUp() {
     group.win.setPosition(home.x, home.y);
   }
   saveSettings();
+  arrange(true);
   drawCables();
 }
 const changed = () => {
@@ -1088,7 +1155,7 @@ function appMenu() {
     },
     { label: "New Claude session…  (Super+Alt+C)", click: openLaunch },
     { label: "Open the session waiting longest  (Super+Alt+N)", click: openNextWaiting },
-    { label: "Desktop notification when a session needs you", type: "checkbox", checked: settings.notify !== false, click: () => { settings.notify = settings.notify === false; changed(); } },
+    { label: "Show desktop notifications", type: "checkbox", checked: settings.notify === true, click: () => { settings.notify = settings.notify !== true; changed(); } },
     {
       label: "When a session needs you",
       submenu: [
@@ -1104,6 +1171,7 @@ function appMenu() {
     { label: "Show all pets  (Super+Alt+P)", click: showAll },
     { label: "Hide all pets until they change", click: hideAll },
     { label: "Line up all pets in their corner", click: lineUp },
+    { label: "Stand pets in order of their position", type: "checkbox", checked: settings.arrange, click: () => { settings.arrange = !settings.arrange; changed(); arrange(true); } },
     { label: "Fade the pet of the terminal in front", type: "checkbox", checked: settings.fadeSeen, click: () => { settings.fadeSeen = !settings.fadeSeen; changed(); scanSoon(); } },
     { label: "Keep all pets in one bundle (click it to open them)", type: "checkbox", checked: settings.bundle !== false, click: toggleBundle },
     { label: `Group resting sessions when more than ${CROWD_AT}`, type: "checkbox", checked: settings.group, click: () => { settings.group = !settings.group; changed(); crowd(); } },
@@ -1135,9 +1203,10 @@ function appMenu() {
   ];
 }
 function trayIcon(warn = false) {
-  const img = nativeImage.createFromPath(path.join(__dirname, "icon.png"));
-  if (img.isEmpty()) return img;
-  const small = img.resize({ width: 22, height: 22 });
+  // tray.png is cut and sharpened for the top bar's 22 px (tray@2x.png on HiDPI); shrinking icon.png here blurred it
+  let small = nativeImage.createFromPath(path.join(__dirname, "tray.png"));
+  if (small.isEmpty()) small = nativeImage.createFromPath(path.join(__dirname, "icon.png")).resize({ width: 22, height: 22 });
+  if (small.isEmpty()) return small;
   if (!warn) return small;
   // near a usage limit: an amber dot in the corner
   const { width, height } = small.getSize();
@@ -1188,10 +1257,10 @@ function updateTray() {
 // ---------- a desktop notification when a session starts waiting for you ----------
 // Clicking "Open" on it opens the session. Not in quiet mode, and it can be turned off in the tray menu.
 function notifyNeeds(pet, payload) {
-  if (settings.notify === false || quiet.on || !pet.reg || pet.reg.demo) return;
+  if (quiet.on || !pet.reg || pet.reg.demo) return;
   const what = payload.question ? "has a question" : payload.ask && payload.ask.tool ? `asks to use ${payload.ask.tool}` : payload.tool ? `asks to use ${payload.tool}` : "needs you";
   const body = payload.ask && payload.ask.full ? String(payload.ask.full).slice(0, 200) : "";
-  execFile("notify-send", ["-a", "Session pets", "-u", "critical", ...NOTIFY_ICON, "-A", "open=Open", "--wait", `${payload.name} ${what}`, body],
+  toast(["-a", "Session pets", "-u", "critical", ...NOTIFY_ICON, "-A", "open=Open", "--wait", `${payload.name} ${what}`, body],
     { timeout: 30 * 60_000 }, (err, out) => {
       if (!err && String(out).trim() === "open") focusTerminal(pets.get(pet.key));
     });
@@ -1245,7 +1314,7 @@ function backgroundItems(pet) {
   const ask = (message, detail, button) =>
     dialog.showMessageBox({ type: "question", buttons: [button, "Cancel"], defaultId: 1, cancelId: 1, message, detail }).then((r) => r.response === 0);
   const tell = (title, err, out) =>
-    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, title, String(err ? (out || err.message) : out || "").trim().slice(0, 300)], () => {});
+    toast(["-a", "Session pets", ...NOTIFY_ICON, title, String(err ? (out || err.message) : out || "").trim().slice(0, 300)], () => {});
   return [
     {
       id: "logs",
@@ -1301,6 +1370,7 @@ ipcMain.on("drag", (event, { phase, x, y }) => {
     if (isGroup) {
       const [gx, gy] = win.getPosition();
       settings.positions.group = { x: gx, y: gy };
+      if (group) group.dragged = true;
     } else if (kid) {
       const [px, py] = pet.win.getPosition();
       const [kx, ky] = kid.win.getPosition();
@@ -1309,6 +1379,7 @@ ipcMain.on("drag", (event, { phase, x, y }) => {
     } else {
       const [px, py] = pet.win.getPosition();
       settings.positions[pet.posKey] = { x: px, y: py };
+      pet.dragged = true;
     }
     saveSettings();
     drawCables();
@@ -1350,7 +1421,7 @@ ipcMain.on("act", (event, what) => {
 function openNextWaiting() {
   const waiting = [...pets.values()].filter((p) => p.payload && p.payload.state === "needs" && p.reg && !p.reg.demo).sort((a, b) => (a.payload.since || 0) - (b.payload.since || 0));
   if (waiting.length) return focusTerminal(waiting[0]);
-  execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
+  toast(["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
 }
 
 ipcMain.on("focus", (event) => {
@@ -1447,7 +1518,7 @@ function showAsk() {
 }
 function openAskWindow() {
   if (!oldestAsk()) {
-    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
+    toast(["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
     return;
   }
   if (askWin && !askWin.win.isDestroyed()) {
@@ -1520,7 +1591,7 @@ function showOutput(id, name) {
   execFile(CLAUDE_BIN, ["logs", id], { maxBuffer: 64 * 1024 * 1024, encoding: "utf8" }, (err, out) => {
     const text = err && !out ? "" : Screen.render(out || "");
     if (!text) {
-      execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, `${name}: no output yet`,
+      toast(["-a", "Session pets", ...NOTIFY_ICON, `${name}: no output yet`,
         String(err ? err.message : "This session has not shown anything yet.").trim().slice(0, 300)], () => {});
       return;
     }
@@ -1552,7 +1623,7 @@ const Launcher = require("./launcher");
 const launcher = Launcher({
   claudeBin: CLAUDE_BIN,
   appDir: __dirname,
-  notify: (title, body) => execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, title, body], () => {}),
+  notify: (title, body) => toast(["-a", "Session pets", ...NOTIFY_ICON, title, body], () => {}),
 });
 // ---------- the Claude Code login: warn before it runs out (login.js) ----------
 const Login = require("./login");
@@ -1573,7 +1644,7 @@ function openLogin() {
     clearInterval(loginPoll);
     const exp = loginWatch.expires && loginWatch.expires();
     const when = exp ? new Date(exp).toLocaleString([], { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Claude login renewed", when ? `It now runs until ${when}.` : "All good."], () => {});
+    toast(["-a", "Session pets", ...NOTIFY_ICON, "Claude login renewed", when ? `It now runs until ${when}.` : "All good."], () => {});
     updateTray();
   }, 5000);
 }
@@ -1585,7 +1656,7 @@ function loginNotice(lv) {
   settings.loginNoticed = key;
   changed();
   const body = lv.level === "expired" ? "Background sessions cannot run until you log in again." : "Renew it now so background sessions keep running.";
-  execFile("notify-send", ["-a", "Session pets", "-u", lv.level === "soon" ? "normal" : "critical", ...NOTIFY_ICON, "-A", "renew=Renew login", "--wait", lv.text, body],
+  toast(["-a", "Session pets", "-u", lv.level === "soon" ? "normal" : "critical", ...NOTIFY_ICON, "-A", "renew=Renew login", "--wait", lv.text, body],
     { timeout: 30 * 60_000 }, (err, out) => { if (!err && String(out).trim() === "renew") openLogin(); });
 }
 
@@ -1630,7 +1701,7 @@ function handleArgs(argv) {
   if (at) {
     const cwd = at.slice("--new-session-in=".length);
     launcher.start({ cwd, task: "", how: "open" }).then((r) => {
-      if (!r.ok) execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Could not start a session", r.error || ""], () => {});
+      if (!r.ok) toast(["-a", "Session pets", ...NOTIFY_ICON, "Could not start a session", r.error || ""], () => {});
       else scanSoon();
     });
     return;
@@ -1646,7 +1717,7 @@ function openPhone() {
     return;
   }
   phoneWin = new BrowserWindow({
-    width: 560, height: 540, title: "Session pets: phone alerts", autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
+    width: 600, height: 820, title: "Session pets: phone alerts", autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
   phoneWin.loadFile("phone.html");
@@ -1668,15 +1739,53 @@ async function notifyPhone(url, text) {
     return { ok: false, error: `Could not reach it: ${err.message}` };
   }
 }
+/** A new topic nobody can guess (on ntfy.sh, anyone who knows a topic's name can read it). */
+function newTopic() {
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
+  const word = Array.from({ length: 20 }, () => abc[require("crypto").randomInt(abc.length)]).join("");
+  return `https://ntfy.sh/pets-${word.slice(0, 5)}-${word.slice(5, 10)}-${word.slice(10, 15)}-${word.slice(15)}`;
+}
+/** What the phone needs to subscribe: an ntfy:// link for the Android app (scanning it opens the app and
+ *  subscribes), the web address for an iPhone (its app cannot open ntfy:// links), and both as QR codes. */
+function phoneLinks(url) {
+  const u = url && topicUrl(url) ? new URL(url) : null;
+  if (!u) return null;
+  const QR = require("./qr");
+  const topic = u.pathname.replace(/^\/+|\/+$/g, "");
+  const android = `ntfy://${u.host}/${topic}?display=${encodeURIComponent("Session pets")}${u.protocol === "http:" ? "&secure=false" : ""}`;
+  const web = `${u.protocol}//${u.host}/${topic}`;
+  return { topic, server: `${u.protocol}//${u.host}`, android, web, qrAndroid: QR.svg(android, 232), qrWeb: QR.svg(web, 232) };
+}
+const phoneState = () => ({ ...settings.phone, links: phoneLinks(settings.phone.url) });
+const phoneOptions = (data) => ({
+  after: [2, 5, 10, 20].includes(data.after) ? data.after : settings.phone.after || 5,
+  done: data.done === undefined ? settings.phone.done !== false : data.done !== false,
+});
 ipcMain.handle("phone", async (_e, what, data = {}) => {
-  if (what === "get") return settings.phone;
+  if (what === "get") return phoneState();
+  if (what === "create") {
+    // one click: a fresh private topic, saved and switched on, with the QR codes to subscribe from the phone
+    settings.phone = { url: newTopic(), ...phoneOptions(data) };
+    changed();
+    updateTray();
+    return { ok: true, ...phoneState() };
+  }
+  if (what === "options") {
+    settings.phone = { ...settings.phone, ...phoneOptions(data) };
+    changed();
+    return { ok: true, ...phoneState() };
+  }
   const url = String(data.url || "");
   if (url && !topicUrl(url)) return { ok: false, error: "That is not a topic address, e.g. https://ntfy.sh/your-topic." };
-  if (what === "test") return url ? notifyPhone(topicUrl(url), "Test from session pets: alerts will look like this.") : { ok: false, error: "Enter the topic address first." };
+  if (what === "test") {
+    const to = url ? topicUrl(url) : settings.phone.url;
+    return to ? notifyPhone(to, "Test from session pets: alerts will look like this.") : { ok: false, error: "Make your phone link first." };
+  }
   if (what === "save") {
-    settings.phone = { url: url ? topicUrl(url) : "", after: [2, 5, 10, 20].includes(data.after) ? data.after : 5, done: data.done !== false };
+    settings.phone = { url: url ? topicUrl(url) : "", ...phoneOptions(data) };
     changed();
-    return { ok: true, url: settings.phone.url };
+    updateTray();
+    return { ok: true, ...phoneState() };
   }
   return { ok: false, error: "?" };
 });
