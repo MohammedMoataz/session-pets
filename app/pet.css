@@ -90,10 +90,40 @@ body.quiet .fuel, body.quiet .badge { visibility: hidden; }
 .pet.needs .bub::after { border-top-color: #fff0f4; }
 .pet.compacting .bub { background: #f4efff; }
 .pet.compacting .bub::after { border-top-color: #f4efff; }
-#char { width: 100px; height: 108px; cursor: grab; }
-#char svg { width: 100px; height: 108px; }
+/* --s: the pet size chosen in the tray menu (Small .72, Normal 1, Large 1.2) */
+#char { width: calc(100px * var(--s, 1)); height: calc(108px * var(--s, 1)); cursor: grab; flex-shrink: 0; }
+#char svg { width: calc(100px * var(--s, 1)); height: calc(108px * var(--s, 1)); }
+body.small .bub, body.small .tag { font-size: 11.5px; }
+
+/* the card that shows while the mouse rests on the pet: details and quick actions */
+.card {
+  width: 184px;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+  padding: 6px 9px 7px;
+  border-radius: 12px;
+  background: #fff;
+  color: #2c001e;
+  box-shadow: 0 6px 16px -6px #000a;
+  border-top: 4px solid var(--pc, #9d8f98);
+  font-size: 11.5px;
+  line-height: 1.25;
+  flex-shrink: 0; /* (it must fit the window above the pet: at most ~120 px tall) */
+}
+.card .cn { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cs { margin-top: 1px; color: #5b4a55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cd, .card .cw { margin-top: 3px; color: #7a6a74; font-size: 11px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+.card .cd { -webkit-line-clamp: 2; }
+.card .cw { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+.card .cb { display: flex; gap: 5px; margin-top: 5px; }
+.card .cb button { flex: 1; padding: 2px 0; border: 0; border-radius: 7px; background: #efe9ee; color: #2c001e; font: inherit; font-size: 11.5px; cursor: pointer; }
+.card .cb button:hover { background: #e2d8e0; }
+.card .cb button.stop:hover { background: #ffdbe4; color: #b0003a; }
+.pet.carded .bub { display: none; }
+.card[hidden], .card [hidden] { display: none !important; }
 .dragging #char, .dragging .bub, .dragging .tag { cursor: grabbing; }
 .tag {
+  flex-shrink: 0;
   max-width: 180px;
   padding: 2px 9px;
   border-radius: 7px;
@@ -197,7 +227,7 @@ body.wires { pointer-events: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .sub[hidden], .qbox[hidden] { display: none; }
-.bub:hover .sub { -webkit-line-clamp: 5; }
+/* (more lines under the mouse: set by fitBubble in pet.js, so the bubble always fits the window) */
 /* a question from Claude and its options */
 .qtxt { font-size: 12px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .qopts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }

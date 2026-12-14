@@ -91,7 +91,10 @@
       case "compacting":
         return { cls: "compacting", text: "Tidying up its memory…" };
       case "working":
-        return { cls: "working", text: r.tool ? (r.detail ? `${r.tool} · ${r.detail}` : r.tool) : "Working" };
+      {
+        const long = ago(now() - (r.since || now()));
+        return { cls: "working", text: r.tool ? (long ? `${r.tool} · ${long}` : r.tool) : long ? `Working · ${long}` : "Working" };
+      }
       case "needs": {
         if (r.question) return { cls: "needs", text: r.ask && r.ask.agent ? `${r.ask.agent} asks` : "Has a question" };
         if (r.ask) {
@@ -209,11 +212,85 @@
       batt.classList.toggle("tired", lim.worst >= 95);
       batt.title = `Usage: ${lim.text}`;
     }
+    fitBubble();
+    paintCard();
     reshape();
   }
 
-  // Only the bubble, the robot, its label and the badges take clicks.
-  const win = window.petWindow(pet, () => [bub, char, tag, ...[moreEl, todoEl, fuel, filesEl, batt].filter((el) => !el.hidden)], char, {
+  // The summary under the bubble: 2 lines, up to 5 while the mouse is on the bubble, and fewer whenever the
+  // bubble would reach past the top of the window (its first line, the state, must always show).
+  let bubHover = false;
+  function fitBubble() {
+    sub.style.display = "";
+    if (sub.hidden) return;
+    let n = bubHover ? 5 : 2;
+    sub.style.webkitLineClamp = String(n);
+    while (bub.getBoundingClientRect().top < 2 && n > 1) sub.style.webkitLineClamp = String(--n);
+    if (bub.getBoundingClientRect().top < 2) sub.style.display = "none";
+  }
+  bub.addEventListener("mouseenter", () => { bubHover = true; fitBubble(); reshape(); });
+  bub.addEventListener("mouseleave", () => { bubHover = false; fitBubble(); reshape(); });
+
+  // ---------- the hover card: details and quick actions while the mouse rests on the pet ----------
+  const card = $("card");
+  let cardTimer = null;
+  function paintCard() {
+    if (!rec || card.hidden) return;
+    const v = view(rec);
+    card.style.setProperty("--pc", /^#[0-9a-f]{6}$/i.test(rec.colour || "") ? rec.colour : "#9d8f98");
+    $("cName").textContent = rec.name || rec.project || "claude";
+    const long = ago(now() - (rec.since || now()));
+    const where = rec.cwd ? rec.cwd.replace(/^\/home\/[^/]+/, "~") : "";
+    const stateText = long && !/ago|min|h\b/.test(v.text) ? `${v.text} · ${long}` : v.text;
+    $("cState").textContent = where ? `${stateText} · ${where}` : stateText; // one line, so the card fits
+    $("cState").title = [stateText, rec.cwd].filter(Boolean).join("\n");
+    const detail = rec.ask ? `${rec.ask.tool}: ${rec.ask.full || rec.ask.detail || ""}` : rec.tool && rec.detail ? `${rec.tool}: ${rec.detail}` : v.sub || rec.summary || "";
+    $("cDetail").hidden = !detail;
+    $("cDetail").textContent = detail;
+    $("cWhere").hidden = true; // (the folder is on the state line)
+    $("cLogs").hidden = $("cStop").hidden = !rec.bg;
+    $("cOpen").textContent = rec.bg ? "Open" : "Terminal";
+  }
+  function showCard() {
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => {
+      if (pet.classList.contains("dragging")) return;
+      card.hidden = false;
+      pet.classList.add("carded");
+      paintCard();
+      reshape();
+    }, 450);
+  }
+  function hideCard(soon) {
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => {
+      card.hidden = true;
+      pet.classList.remove("carded");
+      reshape();
+    }, soon ? 0 : 350);
+  }
+  // an open bundle stays open while the mouse is on any of its pets (at most one message every 2 s)
+  let hoverSent = 0;
+  document.addEventListener("mousemove", () => {
+    if (Date.now() - hoverSent < 2000) return;
+    hoverSent = Date.now();
+    window.pets.hover();
+  });
+  for (const el of [char, tag, card]) {
+    el.addEventListener("mouseenter", showCard);
+    el.addEventListener("mouseleave", () => hideCard(false));
+  }
+  document.addEventListener("mousedown", () => { if (card.hidden) clearTimeout(cardTimer); }, true);
+  for (const [id, what] of [["cOpen", "open"], ["cLogs", "logs"], ["cStop", "stop"]]) {
+    $(id).addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideCard(true);
+      window.pets.act(what);
+    });
+  }
+
+  // Only the bubble, the card, the robot, its label and the badges take clicks.
+  const win = window.petWindow(pet, () => [bub, char, tag, ...(card.hidden ? [] : [card]), ...[moreEl, todoEl, fuel, filesEl, batt].filter((el) => !el.hidden)], char, {
     onClick: () => window.pets.focus(), // jump to this session's terminal
   });
   const reshape = win.reshape;
@@ -242,6 +319,12 @@
       Robots.paint(char, r.robot || Robots.DEFAULTS[0]);
     }
     tag.textContent = r.name || r.project || "claude";
+    const scale = [0.72, 1, 1.2].includes(r.scale) ? r.scale : 1;
+    document.body.style.setProperty("--s", scale);
+    document.body.classList.toggle("small", scale < 1);
+    // the project's colour: a stripe on the name tag (see "Colour for …" in the pet's menu)
+    tag.style.boxShadow = /^#[0-9a-f]{6}$/i.test(r.colour || "") ? `inset 5px 0 0 ${r.colour}, 0 0 0 1.5px ${r.colour}99` : "";
+    tag.style.paddingLeft = r.colour ? "13px" : "";
     tag.title = `${r.robot ? r.robot.name + " · " : ""}${r.cwd || ""}\nClick the robot to open its terminal`;
     document.title = `Session pet: ${r.name}`;
     // Subagents have their own small windows; past four they show here as "+N".

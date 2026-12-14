@@ -1268,10 +1268,10 @@
   // ---------- image characters: one picture per pose, made in any drawing or AI image tool ----------
   // imgs: { slot: { id, ext } }. On the page an image is an uploaded asset ("/_blob/" + id); the desktop app
   // keeps the same files as ~/.claude/pets/images/<id>.<ext> and passes that folder as "base".
-  const IMG_SLOTS = { idle: "Ready", thinking: "Thinking", working: "Working", needs: "Needs you", done: "Done", sleep: "Dozing" };
+  const IMG_SLOTS = { idle: "Ready", thinking: "Thinking", working: "Working", needs: "Needs you", done: "Done", sleep: "Dozing", compacting: "Tidying memory", stale: "No change for a while" };
   // which picture each state uses when its own is missing
   const IMG_FALLBACK = { idle: ["idle"], thinking: ["thinking", "working", "idle"], working: ["working", "idle"], needs: ["needs", "idle"],
-    done: ["done", "idle"], sleep: ["sleep", "done", "idle"], stale: ["working", "idle"], compacting: ["working", "idle"] };
+    done: ["done", "idle"], sleep: ["sleep", "done", "idle"], stale: ["stale", "working", "idle"], compacting: ["compacting", "working", "idle"] };
   const IMG_EXT = /^(png|jpg|webp|gif)$/;
   function cleanImage(s) {
     const imgs = {};
@@ -1613,6 +1613,7 @@
 .rb.idle .robot.imgc .im.s-idle,.rb.thinking .robot.imgc .im.s-thinking,.rb.working .robot.imgc .im.s-working,.rb.needs .robot.imgc .im.s-needs,.rb.done .robot.imgc .im.s-done,.rb.stale .robot.imgc .im.s-stale,.rb.compacting .robot.imgc .im.s-compacting{display:inline}
 .rb.sleep .robot.imgc .im:not(.s-sleep){display:none!important}.rb.sleep .robot.imgc .im.s-sleep{display:inline!important}
 .robot.imgc .im{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}.rb.stale .robot.imgc .im{filter:saturate(.7) drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.rb.needs .robot.imgc .im{filter:drop-shadow(0 0 3px #ff3d6e) drop-shadow(0 0 6px rgba(255,61,110,.8))}
 `;
   const stops = (list) => list.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join("");
   const DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +

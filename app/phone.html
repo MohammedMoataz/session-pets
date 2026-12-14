@@ -9,16 +9,19 @@
 <body>
 <main>
   <h1>Ping my phone when I'm away</h1>
-  <p>When you have not touched the keyboard or mouse for a while and a session is waiting for you, the pets send one
-     short message ("Factory Videos needs you") to an <b>ntfy</b> topic. Install the ntfy app on your phone and subscribe
+  <p>When you have not touched the keyboard or mouse for a while and a session is waiting for you (or finishes), the
+     pets send one short message ("Factory Videos needs you", "Factory Videos is done") to an <b>ntfy</b> topic. Install the ntfy app on your phone and subscribe
      to the same topic. Pick a long, hard-to-guess topic name: anyone who knows it can read the messages.</p>
   <form id="f" autocomplete="off">
     <label>ntfy topic address (empty = off)
       <input type="url" id="url" placeholder="https://ntfy.sh/my-long-secret-topic-name" spellcheck="false">
     </label>
+    <div class="row" style="margin: -4px 0 12px"><button type="button" id="make">Make up a topic name</button></div>
     <label>Away for at least
       <select id="after"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
     </label>
+    <label style="flex-direction: row; align-items: center; gap: 8px"><input type="checkbox" id="done" style="min-height: 0">
+      Also when a session finishes while I'm away</label>
     <div class="row">
       <button type="submit" class="pri">Save</button>
       <button type="button" id="test">Send a test</button>

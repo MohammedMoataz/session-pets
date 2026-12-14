@@ -13,6 +13,24 @@
     <label style="flex-direction:row;align-items:center;margin:0">Day <select id="date"></select></label>
   </div>
   <div id="out"></div>
+  <section id="doneBox" style="margin-top:22px">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <h2 style="margin:0;font-size:16px">What got done</h2>
+      <button type="button" id="copy">Copy as text</button>
+    </div>
+    <div id="done"></div>
+  </section>
+  <style>
+    .dg { margin: 12px 0 4px; font-weight: 700; font-size: 13px; }
+    .di { display: grid; grid-template-columns: 48px 1fr; gap: 2px 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+    .di .t { color: var(--mut); font-variant-numeric: tabular-nums; }
+    .di .n { font-weight: 600; }
+    .di .n .st { font-weight: 400; color: #c0392b; margin-left: 6px; }
+    .di .x { grid-column: 2; color: var(--mut); }
+    .di .p { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; }
+    .di .p button { padding: 1px 8px; font-size: 12px; border-radius: 10px; }
+    .dnone { color: var(--mut); font-size: 13px; }
+  </style>
   <p class="note">Counted while the pets app runs. Say "sync my days" in Claude Code to put the last two weeks on the project page.</p>
 </main>
 <script src="day-report.js"></script>

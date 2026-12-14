@@ -4,7 +4,7 @@
 // registry (~/.claude/sessions/<pid>.json), the same data the terminal tab header uses.
 // The hooks (~/.claude/pets/report.py -> ~/.claude/pets/status/<session>.json) only add
 // detail, such as which tool is running. See state.js for how the two are combined.
-const { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } = require("electron");
 const { execFile } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -17,6 +17,9 @@ const { createStats } = require("./stats.js");
 const HOME = os.homedir();
 const REGISTRY_DIR = path.join(HOME, ".claude", "sessions");
 const PETS_DIR = path.join(HOME, ".claude", "pets");
+// Notifications: their own file (GNOME caches icons by path) and the same picture as a large image beside the text.
+const NOTIFY_PNG = path.join(__dirname, "notify.png");
+const NOTIFY_ICON = ["-i", NOTIFY_PNG, "-h", `string:image-path:file://${NOTIFY_PNG}`];
 const STATUS_DIR = path.join(PETS_DIR, "status");
 const AGENTS_DIR = path.join(PETS_DIR, "agents"); // <session>/<agent>.json, one per subagent
 const DEMO_DIR = path.join(PETS_DIR, "demo-sessions"); // fake registry entries written by demo.js
@@ -55,7 +58,7 @@ let settings = {
   muted: false, positions: {}, assign: {}, kidSpots: {}, quiet: "auto", group: true, home: { display: null, corner: "br" },
   sound: "chime", // chime | tune (each session its own) | voice (says the session's name)
   fadeSeen: true, // fade the pet of the terminal you are looking at
-  phone: { url: "", after: 5 }, // ntfy topic for "needs you" while you are away, and minutes away
+  phone: { url: "", after: 5, done: true }, // ntfy topic for "needs you" (and "is done") while you are away, and minutes away
 };
 function loadSettings() {
   try {
@@ -68,7 +71,7 @@ function loadSettings() {
   if (!CORNERS[settings.home.corner]) settings.home.corner = "br";
   if (!["auto", "on", "off"].includes(settings.quiet)) settings.quiet = "auto";
   if (!["chime", "tune", "voice"].includes(settings.sound)) settings.sound = "chime";
-  settings.phone = { url: "", after: 5, ...(settings.phone || {}) };
+  settings.phone = { url: "", after: 5, done: true, ...(settings.phone || {}) };
   // The pet window grew taller (its robot stays at the bottom): move saved spots up once.
   const grew = WIN_H - (settings.winH || OLD_WIN_H);
   if (grew) {
@@ -142,6 +145,17 @@ function saveProjects() {
   } catch {}
 }
 /** The robot a session wears: its project's chosen robot if it has one, else its random one; plus the project's accessory. */
+// Each project's name tag gets its own colour, so many look-alike pets can be told apart.
+const PROJECT_COLOURS = { Blue: "#3b82f6", Green: "#22c55e", Orange: "#f97316", Pink: "#ec4899", Purple: "#a855f7", Teal: "#14b8a6", Yellow: "#eab308", Red: "#ef4444" };
+function projectColour(project) {
+  const set = projects[project] && projects[project].colour;
+  if (set && Object.values(PROJECT_COLOURS).includes(set)) return set;
+  let h = 0;
+  for (const ch of String(project || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const all = Object.values(PROJECT_COLOURS);
+  return all[h % all.length];
+}
+
 function lookFor(key, project) {
   const p = projects[project] || {};
   const fixed = p.robot && roster.find((r) => r.id === p.robot);
@@ -198,7 +212,7 @@ function liveSessions() {
   ];
   for (const reg of entries) {
     if (!reg || !reg.pid || !reg.sessionId) continue;
-    if (reg.kind && reg.kind !== "interactive") continue; // background jobs and daemons get no pet
+    if (reg.kind && reg.kind !== "interactive" && reg.kind !== "bg") continue; // background sessions get a pet too; daemons do not
     const start = procStart(reg.pid);
     if (!start) continue; // process gone
     if (reg.procStart && String(reg.procStart) !== start) continue; // pid reused by something else
@@ -460,10 +474,11 @@ function compose(key, reg, rec, asks) {
 }
 
 const muted = () => settings.muted || quiet.on;
+const PET_SIZES = { small: 0.72, normal: 1, large: 1.2 }; // tray menu → Pet size
 function send(pet) {
   if (!pet.ready || pet.win.isDestroyed()) return;
   const { agents, ...main } = pet.payload;
-  pet.win.webContents.send("state", { ...main, robot: lookFor(pet.key, pet.payload.project), muted: muted(), quiet: quiet.on, sound: settings.sound, limits: meters.limits && meters.limits.worst >= LIMIT_WARN ? { ...meters.limits, text: limitText(meters.limits) } : null });
+  pet.win.webContents.send("state", { ...main, robot: lookFor(pet.key, pet.payload.project), colour: projectColour(pet.payload.project), scale: PET_SIZES[settings.petSize] || 1, bg: Boolean(pet.reg && pet.reg.kind === "bg" && !pet.reg.demo), muted: muted(), quiet: quiet.on, sound: settings.sound, limits: meters.limits && meters.limits.worst >= LIMIT_WARN ? { ...meters.limits, text: limitText(meters.limits) } : null });
 }
 function sendKid(pet, kid) {
   if (!kid.ready || kid.win.isDestroyed()) return;
@@ -707,6 +722,7 @@ function scan() {
     }
     const json = JSON.stringify({ ...payload, since: Math.round(payload.since), quiet: Math.floor(payload.quiet / 60) });
     if (json === pet.json) continue;
+    if (payload.state === "needs" && (!pet.payload || pet.payload.state !== "needs" || pet.payload.since !== payload.since)) notifyNeeds(pet, payload);
     pet.payload = payload;
     pet.json = json;
     if (pet.win.isDestroyed()) continue;
@@ -816,7 +832,7 @@ function importPacks() {
       fs.writeFileSync(ROSTER_FILE + ".tmp", JSON.stringify(list, null, 2));
       fs.renameSync(ROSTER_FILE + ".tmp", ROSTER_FILE);
       fs.renameSync(file, path.join(IMAGES_DIR, "packs", `${Date.now()}-${name}`));
-      execFile("notify-send", ["-i", "dialog-information", "Session pets", `${spec.name} is ready: ${Object.keys(spec.imgs).length} pictures added.`], () => {});
+      execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Session pets", `${spec.name} is ready: ${Object.keys(spec.imgs).length} pictures added.`], () => {});
     } catch (err) {
       console.error(`importing ${name}:`, err.message);
     }
@@ -830,7 +846,13 @@ let expandUntil = 0; // clicking the group shows every pet for a minute
 function crowd() {
   const all = [...pets.values()].filter((p) => p.ready);
   const resting = all.filter((p) => ["idle", "done"].includes(p.payload.state) && p.hiddenWhile === null && !p.payload.ask && !p.kids.size);
-  const fold = settings.group && all.length > CROWD_AT && Date.now() > expandUntil && resting.length >= 2 ? resting : [];
+  // Bundle mode (the default): every visible pet folds into one bundle; clicking it opens them (openBundle).
+  const bundling = settings.bundle !== false;
+  const visible = all.filter((p) => p.hiddenWhile === null);
+  const closed = Date.now() > expandUntil;
+  const fold = bundling
+    ? (closed && visible.length >= 2 ? visible : [])
+    : settings.group && all.length > CROWD_AT && closed && resting.length >= 2 ? resting : [];
   const ids = new Set(fold.map((p) => p.key));
   for (const p of all) {
     const was = p.folded;
@@ -839,7 +861,8 @@ function crowd() {
     if (p.folded) hidePet(p);
     else if (shouldShow(p)) showPet(p);
   }
-  const members = fold.map((p) => ({ key: p.key, name: p.payload.name, state: p.payload.state, since: p.payload.since, robot: lookFor(p.key, p.payload.project) }));
+  const inBundle = bundling ? (visible.length >= 2 ? visible : []) : fold; // open or not, the bundle stays as the anchor
+  const members = inBundle.map((p) => ({ key: p.key, name: p.payload.name, state: p.payload.state, since: p.payload.since, robot: lookFor(p.key, p.payload.project) }));
   if (!members.length) {
     if (group && !group.win.isDestroyed()) group.win.hide();
     if (group) group.members = [];
@@ -849,7 +872,7 @@ function crowd() {
   if (!group || group.win.isDestroyed()) {
     // Its own remembered spot, else the spot of the first pet it folds in (now free).
     const saved = settings.positions.group;
-    const [fx, fy] = fold[0].win.getPosition();
+    const [fx, fy] = (fold[0] || inBundle[0]).win.getPosition();
     const pos = saved && onScreen(saved) ? saved : { x: fx, y: fy };
     const win = floatWindow({ x: pos.x, y: pos.y, width: WIN_W, height: WIN_H, title: "Resting sessions", page: "group.html" });
     group = { win, ready: false, members };
@@ -864,9 +887,97 @@ function crowd() {
   if (group.ready && !group.win.isVisible()) group.win.showInactive();
   drawCables();
 }
+// ---------- the bundle: click it and every pet spreads out beside it; they fold back by themselves ----------
+const BUNDLE_OPEN_MS = 20_000; // after the mouse was last on a pet
+let collapseTimer = null;
+const bundleOpen = () => settings.bundle !== false && Date.now() <= expandUntil;
+function scheduleCollapse() {
+  clearTimeout(collapseTimer);
+  collapseTimer = setTimeout(() => {
+    if (Date.now() >= expandUntil) {
+      crowd();
+      drawCables();
+    } else scheduleCollapse();
+  }, Math.max(200, expandUntil - Date.now() + 100));
+}
+/** Lay the pets out in rows beside the bundle, toward the middle of the screen (not saved as their spots). */
+function layoutBundle() {
+  if (!group || group.win.isDestroyed()) return;
+  const [gx, gy] = group.win.getPosition();
+  const wa = screen.getDisplayNearestPoint({ x: gx + WIN_W / 2, y: gy + WIN_H / 2 }).workArea;
+  const left = gx + WIN_W / 2 > wa.x + wa.width / 2;
+  const up = gy + WIN_H / 2 > wa.y + wa.height / 2;
+  const rank = (st) => (st === "needs" ? 0 : ["working", "thinking", "compacting", "stale"].includes(st) ? 1 : 2);
+  const list = [...pets.values()].filter((p) => p.ready && p.hiddenWhile === null)
+    .sort((a, b) => rank(a.payload.state) - rank(b.payload.state) || String(a.payload.name).localeCompare(String(b.payload.name)));
+  // Far enough apart that bubbles and name tags (up to ~190 px wide) do not cover each other; closer only
+  // when that many pets would not fit on the screen otherwise.
+  const room = left ? gx - wa.x : wa.x + wa.width - WIN_W - gx; // for columns beside the bundle
+  const vroom = up ? gy - wa.y : wa.y + wa.height - WIN_H - gy; // for rows above or below it
+  const fit = (sx, sy) => ({ cols: Math.max(1, Math.floor(room / sx)), rows: Math.max(1, Math.floor(vroom / sy) + 1) });
+  let stepX = WIN_W + 12;
+  let stepY = 236;
+  let f = fit(stepX, stepY);
+  while (f.cols * f.rows < list.length && (stepX > 170 || stepY > 190)) {
+    stepX = Math.max(170, stepX - 10);
+    stepY = Math.max(190, stepY - 10);
+    f = fit(stepX, stepY);
+  }
+  const perRow = Math.min(f.cols, Math.max(6, Math.ceil(list.length / f.rows)));
+  list.forEach((pet, i) => {
+    const col = i % perRow;
+    const row = Math.floor(i / perRow);
+    let x = left ? gx - (col + 1) * stepX : gx + (col + 1) * stepX;
+    let y = up ? gy - row * stepY : gy + row * stepY;
+    x = Math.min(Math.max(x, wa.x), wa.x + wa.width - WIN_W);
+    y = Math.min(Math.max(y, wa.y), wa.y + wa.height - WIN_H);
+    if (!pet.win.isDestroyed()) pet.win.setPosition(Math.round(x), Math.round(y));
+    placeKids(pet);
+  });
+}
+function openBundle() {
+  if (!group || group.win.isDestroyed() || !group.members.length) return;
+  expandUntil = Date.now() + BUNDLE_OPEN_MS;
+  layoutBundle();
+  crowd();
+  for (const pet of pets.values()) if (!pet.folded && !pet.win.isDestroyed() && pet.win.isVisible()) pet.win.moveTop();
+  drawCables();
+  scheduleCollapse();
+}
+function closeBundle() {
+  expandUntil = 0;
+  clearTimeout(collapseTimer);
+  crowd();
+  drawCables();
+}
+/** The mouse is on a pet: keep the bundle open a while longer. */
+function keepBundleOpen() {
+  if (!bundleOpen()) return;
+  expandUntil = Math.max(expandUntil, Date.now() + BUNDLE_OPEN_MS);
+  scheduleCollapse();
+}
+/** Bundle mode off: every pet goes back to its own spot. */
+function restoreHomes() {
+  for (const pet of pets.values()) {
+    const saved = settings.positions[pet.posKey];
+    const home = saved && onScreen(saved) ? saved : slotPosition(pet.slot);
+    if (!pet.win.isDestroyed()) pet.win.setPosition(home.x, home.y);
+    placeKids(pet);
+  }
+}
+function toggleBundle() {
+  settings.bundle = settings.bundle === false;
+  changed();
+  expandUntil = 0;
+  if (settings.bundle === false) restoreHomes();
+  crowd();
+  drawCables();
+}
+ipcMain.on("hover", () => keepBundleOpen());
+
 function sendGroup() {
   if (!group || !group.ready || group.win.isDestroyed()) return;
-  group.win.webContents.send("state", { members: group.members, quiet: quiet.on });
+  group.win.webContents.send("state", { members: group.members, quiet: quiet.on, bundle: settings.bundle !== false, open: bundleOpen() });
 }
 
 // ---------- quiet mode: no chime and small pets during calls and full-screen work ----------
@@ -903,6 +1014,7 @@ async function checkQuiet() {
 // ---------- app menu: the tray icon, and the bottom of every pet's menu ----------
 let tray = null;
 function showAll() {
+  if (settings.bundle !== false && group && group.members.length) return openBundle();
   expandUntil = Date.now() + 60_000;
   for (const pet of pets.values()) {
     pet.hiddenWhile = null;
@@ -966,6 +1078,18 @@ function appMenu() {
     },
     { label: "Mute sounds", type: "checkbox", checked: settings.muted, click: () => { settings.muted = !settings.muted; changed(); } },
     {
+      label: "Pet size",
+      submenu: [["small", "Small"], ["normal", "Normal"], ["large", "Large"]].map(([id, name]) => ({
+        label: name,
+        type: "radio",
+        checked: (settings.petSize || "normal") === id,
+        click: () => { settings.petSize = id; changed(); sendAll(); },
+      })),
+    },
+    { label: "New Claude session…  (Super+Alt+C)", click: openLaunch },
+    { label: "Open the session waiting longest  (Super+Alt+N)", click: openNextWaiting },
+    { label: "Desktop notification when a session needs you", type: "checkbox", checked: settings.notify !== false, click: () => { settings.notify = settings.notify === false; changed(); } },
+    {
       label: "When a session needs you",
       submenu: [
         { label: "Play the same chime", type: "radio", checked: settings.sound === "chime", click: () => { settings.sound = "chime"; changed(); } },
@@ -981,6 +1105,7 @@ function appMenu() {
     { label: "Hide all pets until they change", click: hideAll },
     { label: "Line up all pets in their corner", click: lineUp },
     { label: "Fade the pet of the terminal in front", type: "checkbox", checked: settings.fadeSeen, click: () => { settings.fadeSeen = !settings.fadeSeen; changed(); scanSoon(); } },
+    { label: "Keep all pets in one bundle (click it to open them)", type: "checkbox", checked: settings.bundle !== false, click: toggleBundle },
     { label: `Group resting sessions when more than ${CROWD_AT}`, type: "checkbox", checked: settings.group, click: () => { settings.group = !settings.group; changed(); crowd(); } },
     {
       label: "New pets start on",
@@ -1043,13 +1168,15 @@ function updateTray() {
   if (!tray) return;
   const count = pets.size;
   const lim = meters.limits;
-  const warn = Boolean(lim && lim.worst >= LIMIT_WARN);
+  const loginLv = loginWatch.level();
+  const warn = Boolean((lim && lim.worst >= LIMIT_WARN) || loginLv);
   if (warn !== trayWarn) {
     trayWarn = warn;
     tray.setImage(trayIcon(warn));
   }
-  tray.setToolTip(`Session pets: ${count} session${count === 1 ? "" : "s"}${quiet.on ? " · quiet" : ""}${lim ? "\n" + limitText(lim) : ""}`);
+  tray.setToolTip(`Session pets: ${count} session${count === 1 ? "" : "s"}${quiet.on ? " · quiet" : ""}${lim ? "\n" + limitText(lim) : ""}${loginLv ? "\n" + loginLv.text : ""}`);
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(loginLv ? [{ label: `⚠ ${loginLv.text} · Renew login…`, click: openLogin }, { type: "separator" }] : []),
     { label: `${count} session${count === 1 ? "" : "s"} running`, enabled: false },
     ...(lim ? [{ label: `${warn ? "⚠ " : ""}${limitText(lim) || "Usage limits: low"}`, enabled: false }] : []),
     ...[...pets.values()].map((p) => ({ label: `${p.payload.name}: ${p.payload.state}`, click: () => focusTerminal(p) })),
@@ -1058,10 +1185,93 @@ function updateTray() {
   ]));
 }
 
+// ---------- a desktop notification when a session starts waiting for you ----------
+// Clicking "Open" on it opens the session. Not in quiet mode, and it can be turned off in the tray menu.
+function notifyNeeds(pet, payload) {
+  if (settings.notify === false || quiet.on || !pet.reg || pet.reg.demo) return;
+  const what = payload.question ? "has a question" : payload.ask && payload.ask.tool ? `asks to use ${payload.ask.tool}` : payload.tool ? `asks to use ${payload.tool}` : "needs you";
+  const body = payload.ask && payload.ask.full ? String(payload.ask.full).slice(0, 200) : "";
+  execFile("notify-send", ["-a", "Session pets", "-u", "critical", ...NOTIFY_ICON, "-A", "open=Open", "--wait", `${payload.name} ${what}`, body],
+    { timeout: 30 * 60_000 }, (err, out) => {
+      if (!err && String(out).trim() === "open") focusTerminal(pets.get(pet.key));
+    });
+}
+
 // ---------- jump to a session's terminal ----------
 function focusTerminal(pet) {
   if (!pet || !pet.reg || pet.reg.demo) return;
+  if (pet.reg.kind === "bg") return openBackground(pet); // a background session opens with `claude attach`
   execFile("python3", [path.join(__dirname, "focus.py"), String(pet.reg.pid), pet.reg.name || ""], { timeout: 8000 }, () => {});
+}
+
+// A background session has no terminal of its own. Raise the terminal already attached to it,
+// or open a new GNOME Terminal running `claude attach <job id>`.
+const CLAUDE_BIN = [path.join(HOME, ".local", "bin", "claude")].find((f) => fs.existsSync(f)) || "claude";
+function attachedPid(id) {
+  for (const d of (() => { try { return fs.readdirSync("/proc"); } catch { return []; } })()) {
+    if (!/^\d+$/.test(d)) continue;
+    let argv;
+    try { argv = fs.readFileSync(`/proc/${d}/cmdline`, "utf8").split("\0"); } catch { continue; }
+    const at = argv.indexOf("attach");
+    if (at >= 0 && argv[at + 1] === id) return d;
+  }
+  return null;
+}
+const lastAttach = new Map(); // job id -> when a terminal was last opened, so a double click opens only one
+function openBackground(pet) {
+  const id = String(pet.reg.jobId || pet.reg.sessionId || "");
+  if (!/^[\w.-]{1,80}$/.test(id)) return;
+  const pid = attachedPid(id);
+  if (pid) {
+    execFile("python3", [path.join(__dirname, "focus.py"), pid, pet.reg.name || ""], { timeout: 8000 }, () => {});
+    return;
+  }
+  if (Date.now() - (lastAttach.get(id) || 0) < 4000) return;
+  lastAttach.set(id, Date.now());
+  execFile("gnome-terminal", ["--working-directory", pet.reg.cwd || HOME, "--", CLAUDE_BIN, "attach", id], { timeout: 8000 }, (err) => {
+    if (err) console.error(`attach ${id}:`, err.message);
+  });
+}
+
+const bgId = (pet) => {
+  const id = String(pet.reg.jobId || pet.reg.sessionId || "");
+  return /^[\w.-]{1,80}$/.test(id) ? id : null;
+};
+/** Right-click items for a background session: its recent output, stop it, remove it from the list. */
+function backgroundItems(pet) {
+  const id = bgId(pet);
+  if (!id) return [];
+  const name = pet.payload.name;
+  const ask = (message, detail, button) =>
+    dialog.showMessageBox({ type: "question", buttons: [button, "Cancel"], defaultId: 1, cancelId: 1, message, detail }).then((r) => r.response === 0);
+  const tell = (title, err, out) =>
+    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, title, String(err ? (out || err.message) : out || "").trim().slice(0, 300)], () => {});
+  return [
+    {
+      id: "logs",
+      label: "Show its recent output",
+      click: () => showOutput(id, name),
+    },
+    {
+      id: "stop",
+      label: "Stop this session…",
+      click: async () => {
+        if (!(await ask(`Stop ${name}?`, "Its conversation is kept; click the pet later to continue it.", "Stop"))) return;
+        execFile(CLAUDE_BIN, ["stop", id], { timeout: 30000 }, (err, out, errOut) => tell(err ? `Could not stop ${name}` : `${name} stopped`, err, errOut || out));
+      },
+    },
+    {
+      label: "Remove from the list…",
+      click: async () => {
+        if (!(await ask(`Remove ${name} from the list?`, "Claude Code removes it only if that is safe (it refuses when its worktree has unpushed work). Its conversation stays in claude --resume.", "Remove"))) return;
+        execFile(CLAUDE_BIN, ["rm", id], { timeout: 30000 }, (err, out, errOut) => tell(err ? `Could not remove ${name}` : `${name} removed`, err, errOut || out));
+      },
+    },
+  ];
+}
+/** Clicking the group: `claude agents` lists every background session, to open any of them. */
+function openAgentList() {
+  execFile("gnome-terminal", ["--title", "Claude sessions", "--", CLAUDE_BIN, "agents"], { timeout: 8000 }, () => {});
 }
 
 /** The pet, and the subagent if it was a subagent's window, that sent a message. */
@@ -1123,15 +1333,38 @@ ipcMain.on("socket", (event, rect) => {
 });
 
 // A click on a robot: bring its session's terminal to the front. On the group: show every pet for a minute.
+ipcMain.on("act", (event, what) => {
+  const { pet } = ownerOf(event);
+  if (!pet || !pet.reg || pet.reg.demo) return;
+  if (what === "open") {
+    focusTerminal(pet);
+    if (bundleOpen()) closeBundle();
+    return;
+  }
+  if (pet.reg.kind !== "bg") return;
+  const item = backgroundItems(pet).find((i) => i.id === what);
+  if (item) item.click();
+});
+
+/** Super+Alt+N: open the session that has waited for you longest. */
+function openNextWaiting() {
+  const waiting = [...pets.values()].filter((p) => p.payload && p.payload.state === "needs" && p.reg && !p.reg.demo).sort((a, b) => (a.payload.since || 0) - (b.payload.since || 0));
+  if (waiting.length) return focusTerminal(waiting[0]);
+  execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
+}
+
 ipcMain.on("focus", (event) => {
   const { pet, group: isGroup } = ownerOf(event);
   if (isGroup) {
+    if (settings.bundle !== false) return bundleOpen() ? closeBundle() : openBundle();
+    if (group.members.some((m) => { const p = pets.get(m.key); return p && p.reg && p.reg.kind === "bg"; })) return openAgentList();
     expandUntil = Date.now() + 60_000;
     crowd();
     setTimeout(crowd, 60_500);
     return;
   }
   focusTerminal(pet);
+  if (bundleOpen()) closeBundle(); // picked one: the rest fold back
 });
 
 // Allow / Deny clicked on a pet: report.py is waiting for this file.
@@ -1214,7 +1447,7 @@ function showAsk() {
 }
 function openAskWindow() {
   if (!oldestAsk()) {
-    execFile("notify-send", ["-a", "Session pets", "-i", path.join(__dirname, "icon.png"), "Nothing is waiting for you"], () => {});
+    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Nothing is waiting for you"], () => {});
     return;
   }
   if (askWin && !askWin.win.isDestroyed()) {
@@ -1276,14 +1509,136 @@ function openReport() {
 }
 ipcMain.handle("days", () => {
   const today = require("./stats.js").dateOf();
-  const all = stats.dates();
-  return all.includes(today) ? all : [today, ...all];
+  const all = new Set([today, ...stats.dates(), ...Done.dates()]);
+  return [...all].sort().reverse();
+});
+// "What got done": background sessions that finished that day (done.js)
+// The Output button: `claude logs` gives the session's screen as it was drawn (cursor moves and clears, which a pager
+// shows as ^M and words run together), so it is replayed into plain text first and that is what the terminal shows.
+const Screen = require("./screen");
+function showOutput(id, name) {
+  execFile(CLAUDE_BIN, ["logs", id], { maxBuffer: 64 * 1024 * 1024, encoding: "utf8" }, (err, out) => {
+    const text = err && !out ? "" : Screen.render(out || "");
+    if (!text) {
+      execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, `${name}: no output yet`,
+        String(err ? err.message : "This session has not shown anything yet.").trim().slice(0, 300)], () => {});
+      return;
+    }
+    const dir = path.join(os.tmpdir(), `session-pets-${process.getuid ? process.getuid() : "u"}`);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = path.join(dir, `output-${String(id).replace(/[^\w.-]/g, "_")}.txt`);
+    fs.writeFileSync(file, `${name}: recent output\n\n${text}\n`, { mode: 0o600 });
+    execFile("gnome-terminal", ["--title", `${name}: recent output`, "--", "less", "+G", file], () => {});
+  });
+}
+
+const Done = require("./done");
+ipcMain.handle("done", (_e, date) => (/^\d{4}-\d\d-\d\d$/.test(String(date)) ? Done.doneOn(date) : []));
+ipcMain.handle("done-copy", (_e, date) => {
+  if (!/^\d{4}-\d\d-\d\d$/.test(String(date))) return false;
+  clipboard.writeText(Done.asText(date, Done.doneOn(date)));
+  return true;
+});
+ipcMain.on("open-link", (_e, url) => {
+  if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(String(url))) shell.openExternal(String(url));
 });
 ipcMain.handle("day", (_e, date) => (/^\d{4}-\d\d-\d\d$/.test(String(date)) ? stats.report(date) : null));
 
 // ---------- phone alerts: a session needs you and you have been away ----------
 let phoneWin = null;
 const sentAway = new Set(); // pet key + the moment it started waiting: one message each
+// ---------- New Claude session: the dock icon, its window and the tray item (see launcher.js) ----------
+const Launcher = require("./launcher");
+const launcher = Launcher({
+  claudeBin: CLAUDE_BIN,
+  appDir: __dirname,
+  notify: (title, body) => execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, title, body], () => {}),
+});
+// ---------- the Claude Code login: warn before it runs out (login.js) ----------
+const Login = require("./login");
+const loginWatch = Login({ claudeBin: CLAUDE_BIN, onChange: (lv) => { loginNotice(lv); updateTray(); } });
+// Renew login: a terminal runs `claude auth login` and stays open to show how it went (when the browser is still signed
+// in, it is over in a second). The login is checked again every 5 s for 3 minutes, so the warning goes as soon as it
+// is renewed, with a notification saying until when.
+let loginPoll = null;
+function openLogin() {
+  const script = '"$0" auth login; echo; echo "You can close this window (press any key)."; read -r -n 1 -s';
+  execFile("gnome-terminal", ["--title", "Claude login", "--working-directory", HOME, "--", "bash", "-c", script, CLAUDE_BIN], { timeout: 8000 }, () => {});
+  clearInterval(loginPoll);
+  const until = Date.now() + 3 * 60_000;
+  loginPoll = setInterval(() => {
+    if (Date.now() > until) return clearInterval(loginPoll);
+    loginWatch.check();
+    if (loginWatch.level()) return;
+    clearInterval(loginPoll);
+    const exp = loginWatch.expires && loginWatch.expires();
+    const when = exp ? new Date(exp).toLocaleString([], { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Claude login renewed", when ? `It now runs until ${when}.` : "All good."], () => {});
+    updateTray();
+  }, 5000);
+}
+/** One notification per warning level per day, with a Renew button. */
+function loginNotice(lv) {
+  if (!lv) return;
+  const key = `${lv.level}|${require("./stats.js").dateOf()}`;
+  if (settings.loginNoticed === key) return;
+  settings.loginNoticed = key;
+  changed();
+  const body = lv.level === "expired" ? "Background sessions cannot run until you log in again." : "Renew it now so background sessions keep running.";
+  execFile("notify-send", ["-a", "Session pets", "-u", lv.level === "soon" ? "normal" : "critical", ...NOTIFY_ICON, "-A", "renew=Renew login", "--wait", lv.text, body],
+    { timeout: 30 * 60_000 }, (err, out) => { if (!err && String(out).trim() === "renew") openLogin(); });
+}
+
+let launchWin = null;
+function openLaunch() {
+  if (launchWin && !launchWin.isDestroyed()) {
+    launchWin.show();
+    raise(launchWin);
+    return;
+  }
+  launchWin = new BrowserWindow({
+    width: 520, height: 430, title: "New Claude session", autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
+  });
+  launchWin.loadFile("launch.html");
+  launchWin.on("closed", () => { launchWin = null; });
+}
+ipcMain.handle("launch", async (_e, what, data = {}) => {
+  if (what === "folders") return { folders: launcher.recentFolders(settings.launchLast), last: settings.launchLast || "", how: settings.launchHow || "bg" };
+  if (what === "browse") {
+    const r = await dialog.showOpenDialog(launchWin || undefined, { title: "Project folder", properties: ["openDirectory"], defaultPath: settings.launchLast || HOME });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return { folders: launcher.recentFolders(r.filePaths[0]), picked: r.filePaths[0] };
+  }
+  if (what === "start") {
+    const how = data.how === "open" ? "open" : "bg";
+    const r = await launcher.start({ cwd: String(data.cwd || ""), task: String(data.task || ""), how });
+    if (r.ok) {
+      settings.launchLast = String(data.cwd);
+      settings.launchHow = how;
+      changed();
+      scanSoon();
+      setTimeout(() => launcher.writeDesktop(), 3000);
+    }
+    return r;
+  }
+  return null;
+});
+/** The dock icon's requests, from this copy's start or from a second copy (second-instance). */
+function handleArgs(argv) {
+  const at = (argv || []).find((a) => typeof a === "string" && a.startsWith("--new-session-in="));
+  if (at) {
+    const cwd = at.slice("--new-session-in=".length);
+    launcher.start({ cwd, task: "", how: "open" }).then((r) => {
+      if (!r.ok) execFile("notify-send", ["-a", "Session pets", ...NOTIFY_ICON, "Could not start a session", r.error || ""], () => {});
+      else scanSoon();
+    });
+    return;
+  }
+  if ((argv || []).includes("--new-session")) openLaunch();
+}
+app.on("second-instance", (_e, argv) => handleArgs(argv));
+
 function openPhone() {
   if (phoneWin && !phoneWin.isDestroyed()) {
     phoneWin.show();
@@ -1291,7 +1646,7 @@ function openPhone() {
     return;
   }
   phoneWin = new BrowserWindow({
-    width: 560, height: 470, title: "Session pets: phone alerts", autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
+    width: 560, height: 540, title: "Session pets: phone alerts", autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
   phoneWin.loadFile("phone.html");
@@ -1319,7 +1674,7 @@ ipcMain.handle("phone", async (_e, what, data = {}) => {
   if (url && !topicUrl(url)) return { ok: false, error: "That is not a topic address, e.g. https://ntfy.sh/your-topic." };
   if (what === "test") return url ? notifyPhone(topicUrl(url), "Test from session pets: alerts will look like this.") : { ok: false, error: "Enter the topic address first." };
   if (what === "save") {
-    settings.phone = { url: url ? topicUrl(url) : "", after: [2, 5, 10, 20].includes(data.after) ? data.after : 5 };
+    settings.phone = { url: url ? topicUrl(url) : "", after: [2, 5, 10, 20].includes(data.after) ? data.after : 5, done: data.done !== false };
     changed();
     return { ok: true, url: settings.phone.url };
   }
@@ -1327,15 +1682,22 @@ ipcMain.handle("phone", async (_e, what, data = {}) => {
 });
 async function checkAway() {
   if (!settings.phone.url || quiet.on) return;
-  const waiting = [...pets.values()].filter((p) => p.payload && p.payload.state === "needs" && p.reg && !p.reg.demo && !sentAway.has(`${p.key}|${p.payload.since}`));
-  if (!waiting.length) return;
+  const real = (p) => p.payload && p.reg && !p.reg.demo && !sentAway.has(`${p.key}|${p.payload.state}|${p.payload.since}`);
+  const waiting = [...pets.values()].filter((p) => real(p) && p.payload.state === "needs");
+  const finished = settings.phone.done !== false ? [...pets.values()].filter((p) => real(p) && p.payload.state === "done") : [];
+  if (!waiting.length && !finished.length) return;
   const out = await run("gdbus", ["call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path", "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"]);
   const idle = Number((/(\d+)/.exec(out) || [])[1] || 0);
   if (idle < settings.phone.after * 60_000) return;
+  const awaySince = Date.now() / 1000 - idle / 1000; // only sessions that finished after you left
   for (const p of waiting) {
-    sentAway.add(`${p.key}|${p.payload.since}`);
+    sentAway.add(`${p.key}|needs|${p.payload.since}`);
     const what = p.payload.question ? "has a question" : p.payload.tool ? `asks to use ${p.payload.tool}` : "needs you";
     await notifyPhone(settings.phone.url, `${p.payload.name} ${what}`);
+  }
+  for (const p of finished) {
+    sentAway.add(`${p.key}|done|${p.payload.since}`);
+    if (Number(p.payload.since) >= awaySince) await notifyPhone(settings.phone.url, `${p.payload.name} is done`);
   }
 }
 
@@ -1343,11 +1705,15 @@ ipcMain.on("menu", (event) => {
   const { pet, kid, group: isGroup } = ownerOf(event);
   if (isGroup) {
     Menu.buildFromTemplate([
-      { label: "Resting sessions: click one to open its terminal", enabled: false },
+      { label: settings.bundle !== false ? "Sessions: click one to open it" : "Resting sessions: click one to open its terminal", enabled: false },
       ...group.members.map((m) => ({ label: `${m.name}: ${m.state}`, click: () => focusTerminal(pets.get(m.key)) })),
       { type: "separator" },
-      { label: "Show them for a minute", click: () => { expandUntil = Date.now() + 60_000; crowd(); setTimeout(crowd, 60_500); } },
-      { label: "Stop grouping resting sessions", click: () => { settings.group = false; changed(); crowd(); } },
+      { label: "Open the list of all sessions", click: openAgentList },
+      ...(settings.bundle !== false
+        ? [{ label: bundleOpen() ? "Close the bundle" : "Open the bundle", click: () => (bundleOpen() ? closeBundle() : openBundle()) }]
+        : [{ label: "Show them for a minute", click: () => { expandUntil = Date.now() + 60_000; crowd(); setTimeout(crowd, 60_500); } },
+           { label: "Stop grouping resting sessions", click: () => { settings.group = false; changed(); crowd(); } }]),
+      { label: "Keep all pets in one bundle", type: "checkbox", checked: settings.bundle !== false, click: toggleBundle },
     ]).popup({ window: group.win });
     return;
   }
@@ -1387,7 +1753,15 @@ ipcMain.on("menu", (event) => {
   Menu.buildFromTemplate([
     { label: `${pet.payload.name}  (${pet.payload.cwd || project})`, enabled: false },
     { label: "Open its terminal", click: () => focusTerminal(pet), enabled: Boolean(pet.reg && !pet.reg.demo) },
+    ...(pet.reg && pet.reg.kind === "bg" && !pet.reg.demo ? backgroundItems(pet) : []),
     { type: "separator" },
+    {
+      label: `Colour for ${project}`,
+      submenu: [
+        { label: "Automatic", type: "radio", checked: !proj.colour, click: () => setProject({ colour: null }) },
+        ...Object.entries(PROJECT_COLOURS).map(([name, c]) => ({ label: name, type: "radio", checked: proj.colour === c, click: () => setProject({ colour: c }) })),
+      ],
+    },
     {
       label: "Whose session is this?",
       enabled: people().length > 0 && !proj.robot,
@@ -1489,6 +1863,8 @@ app.whenReady().then(() => {
   try {
     globalShortcut.register("Super+Alt+P", showAll);
     globalShortcut.register("Super+Alt+A", openAskWindow);
+    globalShortcut.register("Super+Alt+N", openNextWaiting);
+    globalShortcut.register("Super+Alt+C", openLaunch);
     globalShortcut.register("Super+Alt+Q", () => {
       settings.quiet = settings.quiet === "on" ? "auto" : "on";
       changed();
@@ -1532,6 +1908,10 @@ app.whenReady().then(() => {
   setInterval(sweepMeters, 3600_000);
   scan();
   checkQuiet();
+  loginWatch.start(); // warn before the Claude login runs out
+  launcher.writeDesktop(); // the dock icon and its shortcuts to recent folders
+  setInterval(() => launcher.writeDesktop(), 3600_000);
+  handleArgs(process.argv);
 });
 
 app.on("before-quit", () => { app.isQuitting = true; });
